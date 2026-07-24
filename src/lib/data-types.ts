@@ -13,6 +13,12 @@ export interface RankedItem {
   imageUrl?: string | null;
   /** open.spotify.com link for this track/artist/album, when its id is known. */
   spotifyUrl?: string | null;
+  /** Bare Spotify id of this item itself (track/artist/album depending on
+   *  context) — used to look up richer info in catalog-details.json. */
+  id?: string | null;
+  /** Tracks only: the parent album's id, to look up release date/duration/
+   *  track position from catalog-details.json's albums map. */
+  albumId?: string | null;
 }
 
 export interface OverviewWindow {
@@ -100,7 +106,45 @@ export interface MetaData {
  *  individual plays (title/artist/cover only), a conscious, narrow exception
  *  to the aggregate-only rule at the top of this file. */
 export interface RecentPlaysData {
-  items: { name: string; sublabel: string; imageUrl: string | null; spotifyUrl: string | null }[];
+  items: {
+    name: string;
+    sublabel: string;
+    imageUrl: string | null;
+    spotifyUrl: string | null;
+    id: string | null;
+    albumId: string | null;
+  }[];
+}
+
+/** Compact lookup of richer catalog metadata (label/release date/tracklist
+ *  for albums, genres for artists) for the product-sheet detail view — kept
+ *  separate from the ranked-item lists above (rather than embedded in each)
+ *  since the same album/artist often repeats across several windows/lists;
+ *  a shared lookup avoids duplicating its tracklist every time. Only
+ *  contains entries for items that actually appear somewhere on the site
+ *  right now (see scripts/aggregate/catalog-details.ts), not the full
+ *  historical cache — keeps this file small regardless of how large that
+ *  cache grows over time.
+ *
+ *  Artists carry genres only (sourced from the existing Last.fm-based
+ *  cache, see genres.ts) — Spotify's own popularity/follower counts aren't
+ *  available: this app's access tier strips them from the single-artist
+ *  endpoint entirely (confirmed empirically), and there's no equivalent on
+ *  Last.fm worth conflating with them. */
+export interface CatalogDetailsData {
+  albums: Record<
+    string,
+    {
+      name: string;
+      label: string | null;
+      releaseDate: string;
+      releaseDatePrecision: string;
+      totalTracks: number;
+      imageUrl: string | null;
+      tracks: { id: string; name: string; durationMs: number; trackNumber: number }[];
+    }
+  >;
+  artists: Record<string, { genres: string[] }>;
 }
 
 /** Live status from the Cloudflare Pages Function at /api/now-playing —

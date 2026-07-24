@@ -1,6 +1,6 @@
 import type { AlbumImageCache, ArtistImageCache, RawPlay } from "./lib/types.ts";
 import { effectiveMsPlayed } from "./lib/types.ts";
-import { albumUrl, artistUrl, trackUrl } from "./lib/spotify-links.ts";
+import { albumUrl, artistUrl, trackId, trackUrl } from "./lib/spotify-links.ts";
 import type { OverviewData, OverviewWindow, RankedItem } from "../../src/lib/data-types.ts";
 
 const TOP_N = 15;
@@ -40,6 +40,7 @@ function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches
         minutes: Math.round(ms / 60000),
         imageUrl: sample.artist_id ? artistImageCache[sample.artist_id]?.imageUrl ?? null : null,
         spotifyUrl: sample.artist_id ? artistUrl(sample.artist_id) : null,
+        id: sample.artist_id,
       }),
     ),
     topTracks: topN(
@@ -51,6 +52,8 @@ function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches
         minutes: Math.round(ms / 60000),
         imageUrl: sample.album_id ? albumImageCache[sample.album_id]?.imageUrl ?? null : null,
         spotifyUrl: sample.track_uri ? trackUrl(sample.track_uri) : null,
+        id: sample.track_uri ? trackId(sample.track_uri) : null,
+        albumId: sample.album_id,
       }),
     ),
     topAlbums: topN(
@@ -62,6 +65,7 @@ function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches
         minutes: Math.round(ms / 60000),
         imageUrl: sample.album_id ? albumImageCache[sample.album_id]?.imageUrl ?? null : null,
         spotifyUrl: sample.album_id ? albumUrl(sample.album_id) : null,
+        id: sample.album_id,
       }),
     ),
   };

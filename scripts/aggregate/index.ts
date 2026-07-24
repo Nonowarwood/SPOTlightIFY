@@ -20,6 +20,7 @@ import { buildSound } from "./sound.ts";
 import { buildRecords } from "./records.ts";
 import { buildApproxHistory } from "./approx-history.ts";
 import { buildRecentPlays } from "./recent-plays.ts";
+import { buildCatalogDetails } from "./catalog-details.ts";
 import type { MetaData } from "../../src/lib/data-types.ts";
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB — a legitimate aggregate file should never get near this
@@ -47,7 +48,7 @@ async function main() {
 
   await mkdir(outDir, { recursive: true });
 
-  const { plays, genreCache, artistImageCache, albumImageCache } = await parseRawData(dataRoot);
+  const { plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache } = await parseRawData(dataRoot);
   console.log(`Loaded ${plays.length} deduplicated plays.`);
 
   const overview = buildOverview(plays, { artistImageCache, albumImageCache });
@@ -58,6 +59,7 @@ async function main() {
   const records = buildRecords(plays, albumImageCache);
   const approxHistory = await buildApproxHistory(dataRoot);
   const recentPlays = buildRecentPlays(plays, albumImageCache);
+  const catalogDetails = buildCatalogDetails(overview, records, approxHistory, recentPlays, albumDetailsCache, genreCache);
 
   await writeJson(`${outDir}/overview.json`, overview);
   await writeJson(`${outDir}/trends.json`, trends);
@@ -68,6 +70,7 @@ async function main() {
   await writeJson(`${outDir}/records.json`, records);
   if (approxHistory) await writeJson(`${outDir}/approx-history.json`, approxHistory);
   await writeJson(`${outDir}/recent-plays.json`, recentPlays);
+  await writeJson(`${outDir}/catalog-details.json`, catalogDetails);
 
   const meta: MetaData = {
     generatedAt: new Date().toISOString(),

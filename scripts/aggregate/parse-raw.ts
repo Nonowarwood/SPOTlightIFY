@@ -1,5 +1,5 @@
 import { readFile, readdir } from "node:fs/promises";
-import type { AlbumImageCache, ArtistGenreCache, ArtistImageCache, RawPlay } from "./lib/types.ts";
+import type { AlbumDetailsCache, AlbumImageCache, ArtistGenreCache, ArtistImageCache, RawPlay } from "./lib/types.ts";
 
 async function readJsonlDir(dirPath: string): Promise<RawPlay[]> {
   let entries: string[];
@@ -26,6 +26,7 @@ export interface ParsedData {
   genreCache: ArtistGenreCache;
   artistImageCache: ArtistImageCache;
   albumImageCache: AlbumImageCache;
+  albumDetailsCache: AlbumDetailsCache;
 }
 
 async function readJsonCache<T>(path: string, fallback: T): Promise<T> {
@@ -65,6 +66,10 @@ export async function parseRawData(dataRoot: string): Promise<ParsedData> {
     `${dataRoot}/raw/cache/album_images.json`,
     {},
   );
+  const albumDetailsCache = await readJsonCache<AlbumDetailsCache>(
+    `${dataRoot}/raw/cache/album_details.json`,
+    {},
+  );
 
-  return { plays, genreCache, artistImageCache, albumImageCache };
+  return { plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache };
 }

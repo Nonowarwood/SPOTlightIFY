@@ -27,8 +27,18 @@ export async function buildApproxHistory(dataRoot: string): Promise<ApproxHistor
   const snapshot = JSON.parse(await readFile(`${dir}/${latest}`, "utf8")) as TopSnapshotRaw;
 
   const toRankedArtists = (items: TopSnapshotRaw["long_term"]["artists"]): RankedItem[] =>
-    items.map((a, i) => ({ name: a.name, minutes: items.length - i, imageUrl: a.imageUrl, spotifyUrl: artistUrl(a.id) }));
+    items.map((a, i) => ({
+      name: a.name,
+      minutes: items.length - i,
+      imageUrl: a.imageUrl,
+      spotifyUrl: artistUrl(a.id),
+      id: a.id,
+    }));
 
+  // No albumId here: Spotify's /me/top/tracks snapshot (TopTrackItemRaw)
+  // only carries albumName/albumImageUrl, not the album's id — so these
+  // track sheets fall back to the basic view (no release date/duration),
+  // unlike tracks sourced from actual plays (which do have it via RawPlay).
   const toRankedTracks = (items: TopSnapshotRaw["long_term"]["tracks"]): RankedItem[] =>
     items.map((t, i) => ({
       name: t.name,
@@ -36,6 +46,7 @@ export async function buildApproxHistory(dataRoot: string): Promise<ApproxHistor
       minutes: items.length - i,
       imageUrl: t.imageUrl,
       spotifyUrl: trackUrl(t.id),
+      id: t.id,
     }));
 
   return {

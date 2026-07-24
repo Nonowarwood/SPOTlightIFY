@@ -9,6 +9,9 @@ export interface TopListItem {
   /** Set to make the row open the detail sheet on click (see detail-sheet.ts).
    *  Left unset for non-catalog items like genres, which stay non-interactive. */
   kind?: "track" | "artist" | "album";
+  id?: string | null;
+  /** Tracks only — see DetailSheetData.albumId. */
+  albumId?: string | null;
 }
 
 export type TopListShape = "circle" | "square";
@@ -78,6 +81,8 @@ export function renderTopList(
           imageUrl: item.imageUrl ?? null,
           stat: formattedValue,
           spotifyUrl: item.spotifyUrl ?? null,
+          id: item.id ?? null,
+          albumId: item.albumId ?? null,
         }),
       );
     }

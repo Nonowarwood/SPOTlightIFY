@@ -688,6 +688,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     imageUrl?: string | null;
     stat?: string | null;
     spotifyUrl?: string | null;
+    id?: string | null;
+    albumId?: string | null;
   }): string {
     return escapeAttr(JSON.stringify(data));
   }
@@ -714,7 +716,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       el("recent-plays").innerHTML = recent.items
         .map(
           (item) => `
-        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: item.name, sublabel: item.sublabel, imageUrl: item.imageUrl, spotifyUrl: item.spotifyUrl })}">
+        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: item.name, sublabel: item.sublabel, imageUrl: item.imageUrl, spotifyUrl: item.spotifyUrl, id: item.id, albumId: item.albumId })}">
           ${
             item.imageUrl
               ? `<img class="ov-track-hero-art" src="${item.imageUrl}" alt="" loading="lazy" />`
@@ -782,7 +784,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .slice(0, 3)
       .map(
         (t) => `
-        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: t.name, sublabel: t.sublabel, imageUrl: t.imageUrl, stat: `${formatNumber(t.minutes)} min écoutées`, spotifyUrl: t.spotifyUrl })}">
+        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: t.name, sublabel: t.sublabel, imageUrl: t.imageUrl, stat: `${formatNumber(t.minutes)} min écoutées`, spotifyUrl: t.spotifyUrl, id: t.id, albumId: t.albumId })}">
           ${artHtml(t, "ov-track-hero-art", "ov-album-art--fallback")}
           <div class="ov-track-hero-body">
             <span class="ov-track-hero-name">${escapeHtml(t.name)}</span>
@@ -802,6 +804,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         imageUrl: t.imageUrl,
         spotifyUrl: t.spotifyUrl,
         kind: "track",
+        id: t.id,
+        albumId: t.albumId,
       })),
       (n) => `${formatNumber(n)} min`,
     );
@@ -811,7 +815,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .slice(0, 8)
       .map(
         (a) => `
-        <div class="ov-album" data-detail="${detailAttr({ kind: "album", name: a.name, sublabel: a.sublabel, imageUrl: a.imageUrl, stat: `${formatNumber(a.minutes)} min écoutées`, spotifyUrl: a.spotifyUrl })}">
+        <div class="ov-album" data-detail="${detailAttr({ kind: "album", name: a.name, sublabel: a.sublabel, imageUrl: a.imageUrl, stat: `${formatNumber(a.minutes)} min écoutées`, spotifyUrl: a.spotifyUrl, id: a.id })}">
           ${artHtml(a, "ov-album-art", "ov-album-art--fallback")}
           <span class="ov-album-name">${escapeHtml(a.name)}</span>
           <span class="ov-album-sub">${a.sublabel ? escapeHtml(a.sublabel) + " · " : ""}${formatNumber(a.minutes)} min</span>
@@ -824,7 +828,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .slice(0, 8)
       .map(
         (a, i) => `
-        <li class="ov-artist" data-detail="${detailAttr({ kind: "artist", name: a.name, stat: `${formatNumber(a.minutes)} min écoutées`, imageUrl: a.imageUrl, spotifyUrl: a.spotifyUrl })}">
+        <li class="ov-artist" data-detail="${detailAttr({ kind: "artist", name: a.name, stat: `${formatNumber(a.minutes)} min écoutées`, imageUrl: a.imageUrl, spotifyUrl: a.spotifyUrl, id: a.id })}">
           ${artHtml(a, "ov-artist-pic", "ov-artist-pic--fallback")}
           <span class="ov-artist-name">${escapeHtml(a.name)}</span>
           <span class="ov-artist-badge${i === 0 ? " is-gold" : ""}">${formatNumber(a.minutes)} min</span>
@@ -874,6 +878,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           value: a.minutes,
           spotifyUrl: a.spotifyUrl,
           kind,
+          id: a.id,
         }));
 
       function renderPeriod(period: "mediumTerm" | "longTerm") {

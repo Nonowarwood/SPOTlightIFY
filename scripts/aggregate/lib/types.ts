@@ -45,6 +45,20 @@ export interface AlbumImageCache {
   };
 }
 
+/** Mirrors spotlightify-data's scripts/lib/types.ts#AlbumDetailsCache. */
+export interface AlbumDetailsCache {
+  [albumId: string]: {
+    name: string;
+    label: string | null;
+    releaseDate: string;
+    releaseDatePrecision: string;
+    totalTracks: number;
+    imageUrl: string | null;
+    tracks: { id: string; name: string; durationMs: number; trackNumber: number }[];
+    fetchedAt: string;
+  };
+}
+
 export interface TopItemRaw {
   id: string;
   name: string;
