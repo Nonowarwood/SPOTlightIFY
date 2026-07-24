@@ -1,4 +1,5 @@
 import type { AlbumImageCache, RawPlay } from "./lib/types.ts";
+import { trackUrl } from "./lib/spotify-links.ts";
 import type { RecentPlaysData } from "../../src/lib/data-types.ts";
 
 const DEFAULT_LIMIT = 10;
@@ -18,6 +19,7 @@ export function buildRecentPlays(
       name: p.track_name,
       sublabel: p.artist_name,
       imageUrl: p.album_id ? (albumImageCache[p.album_id]?.imageUrl ?? null) : null,
+      spotifyUrl: p.track_uri ? trackUrl(p.track_uri) : null,
     })),
   };
 }

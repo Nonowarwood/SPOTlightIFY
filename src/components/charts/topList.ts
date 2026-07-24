@@ -5,6 +5,10 @@ export interface TopListItem {
   sublabel?: string;
   value: number;
   imageUrl?: string | null;
+  spotifyUrl?: string | null;
+  /** Set to make the row open the detail sheet on click (see detail-sheet.ts).
+   *  Left unset for non-catalog items like genres, which stay non-interactive. */
+  kind?: "track" | "artist" | "album";
 }
 
 export type TopListShape = "circle" | "square";
@@ -60,7 +64,23 @@ export function renderTopList(
 
     const value = document.createElement("span");
     value.className = "top-list-value tabular";
-    value.textContent = formatValue(item.value);
+    const formattedValue = formatValue(item.value);
+    value.textContent = formattedValue;
+
+    if (item.kind) {
+      li.classList.add("detail-trigger");
+      li.setAttribute(
+        "data-detail",
+        JSON.stringify({
+          kind: item.kind,
+          name: item.label,
+          sublabel: item.sublabel ?? null,
+          imageUrl: item.imageUrl ?? null,
+          stat: formattedValue,
+          spotifyUrl: item.spotifyUrl ?? null,
+        }),
+      );
+    }
 
     li.append(rank, thumb, labels, value);
     list.appendChild(li);

@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import type { TopSnapshotRaw } from "./lib/types.ts";
+import { artistUrl, trackUrl } from "./lib/spotify-links.ts";
 import type { ApproxHistoryData, RankedItem } from "../../src/lib/data-types.ts";
 
 const SNAPSHOT_DIR_NAME = "raw/top-snapshots";
@@ -26,7 +27,7 @@ export async function buildApproxHistory(dataRoot: string): Promise<ApproxHistor
   const snapshot = JSON.parse(await readFile(`${dir}/${latest}`, "utf8")) as TopSnapshotRaw;
 
   const toRankedArtists = (items: TopSnapshotRaw["long_term"]["artists"]): RankedItem[] =>
-    items.map((a, i) => ({ name: a.name, minutes: items.length - i, imageUrl: a.imageUrl }));
+    items.map((a, i) => ({ name: a.name, minutes: items.length - i, imageUrl: a.imageUrl, spotifyUrl: artistUrl(a.id) }));
 
   const toRankedTracks = (items: TopSnapshotRaw["long_term"]["tracks"]): RankedItem[] =>
     items.map((t, i) => ({
@@ -34,6 +35,7 @@ export async function buildApproxHistory(dataRoot: string): Promise<ApproxHistor
       sublabel: t.artistNames.join(", "),
       minutes: items.length - i,
       imageUrl: t.imageUrl,
+      spotifyUrl: trackUrl(t.id),
     }));
 
   return {

@@ -44,6 +44,8 @@ interface SubItem {
   icon: string;
   name: string;
   desc: string;
+  /** id of the section on the destination page to scroll to on click. */
+  anchor: string;
 }
 
 interface NavLink {
@@ -61,10 +63,10 @@ const links: NavLink[] = [
     icon: "overview",
     desc: "Vue d'ensemble de ton écoute",
     items: [
-      { icon: "clock", name: "Temps d'écoute", desc: "Ton total, minute par minute" },
-      { icon: "artist", name: "Top artistes", desc: "Les artistes que tu écoutes le plus" },
-      { icon: "note", name: "Top titres & albums", desc: "Tes morceaux en boucle" },
-      { icon: "spark", name: "Aperçu longue durée", desc: "6 mois et plus, selon Spotify" },
+      { icon: "clock", name: "Temps d'écoute", desc: "Ton total, minute par minute", anchor: "section-hero" },
+      { icon: "artist", name: "Top artistes", desc: "Les artistes que tu écoutes le plus", anchor: "section-top-artists" },
+      { icon: "note", name: "Top titres & albums", desc: "Tes morceaux en boucle", anchor: "section-top-tracks" },
+      { icon: "spark", name: "Aperçu longue durée", desc: "6 mois et plus, selon Spotify", anchor: "approx-history-section" },
     ],
   },
   {
@@ -73,8 +75,8 @@ const links: NavLink[] = [
     icon: "trends",
     desc: "Évolution de tes écoutes dans le temps",
     items: [
-      { icon: "trendSmall", name: "Minutes par jour", desc: "Moyenne mobile sur 28 jours" },
-      { icon: "calendar", name: "Minutes par mois", desc: "La tendance de fond" },
+      { icon: "trendSmall", name: "Minutes par jour", desc: "Moyenne mobile sur 28 jours", anchor: "section-daily-minutes" },
+      { icon: "calendar", name: "Minutes par mois", desc: "La tendance de fond", anchor: "section-monthly-minutes" },
     ],
   },
   {
@@ -83,8 +85,8 @@ const links: NavLink[] = [
     icon: "patterns",
     desc: "Tes habitudes d'écoute au fil de la semaine",
     items: [
-      { icon: "calendar", name: "Activité quotidienne", desc: "Un an d'écoute, jour par jour" },
-      { icon: "heatgrid", name: "Heure × jour", desc: "Quand tu écoutes le plus" },
+      { icon: "calendar", name: "Activité quotidienne", desc: "Un an d'écoute, jour par jour", anchor: "section-daily-activity" },
+      { icon: "heatgrid", name: "Heure × jour", desc: "Quand tu écoutes le plus", anchor: "section-hour-day" },
     ],
   },
   {
@@ -93,8 +95,8 @@ const links: NavLink[] = [
     icon: "sound",
     desc: "Genres et ambiance de ta musique",
     items: [
-      { icon: "disc", name: "Genres", desc: "Ce que tu écoutes vraiment" },
-      { icon: "smile", name: "Ambiance", desc: "Énergie, positivité, danceability" },
+      { icon: "disc", name: "Genres", desc: "Ce que tu écoutes vraiment", anchor: "section-genres" },
+      { icon: "smile", name: "Ambiance", desc: "Énergie, positivité, danceability", anchor: "section-ambiance" },
     ],
   },
   {
@@ -103,9 +105,9 @@ const links: NavLink[] = [
     icon: "records",
     desc: "Tes records et comportements d'écoute",
     items: [
-      { icon: "flame", name: "Séries d'écoute", desc: "Tes streaks de jours consécutifs" },
-      { icon: "repeat", name: "Titres les plus rejoués", desc: "Tes obsessions du moment" },
-      { icon: "clock", name: "Sessions", desc: "Ta plus longue session d'affilée" },
+      { icon: "flame", name: "Séries d'écoute", desc: "Tes streaks de jours consécutifs", anchor: "section-streaks" },
+      { icon: "repeat", name: "Titres les plus rejoués", desc: "Tes obsessions du moment", anchor: "section-most-replayed" },
+      { icon: "clock", name: "Sessions", desc: "Ta plus longue session d'affilée", anchor: "section-sessions" },
     ],
   },
 ];
@@ -215,7 +217,7 @@ const clientData = links.map((l) => ({
     href: string;
     label: string;
     desc: string;
-    items: { name: string; desc: string; svg: string }[];
+    items: { name: string; desc: string; svg: string; anchor: string }[];
   }[];
 
   const slots = [...row.querySelectorAll<HTMLElement>(".xmb-slot")];
@@ -271,7 +273,7 @@ const clientData = links.map((l) => ({
       li.className = "xmb-sub" + (i === subIndex ? " is-selected" : "");
       li.style.animationDelay = `${80 + i * 55}ms`;
       const a = document.createElement("a");
-      a.href = page.href;
+      a.href = `${page.href}#${item.anchor}`;
       a.innerHTML = `
         <span class="xmb-sub-icon">${item.svg}</span>
         <span class="xmb-sub-text">
@@ -282,7 +284,7 @@ const clientData = links.map((l) => ({
       a.addEventListener("mouseenter", () => selectSub(i));
       a.addEventListener("click", (e) => {
         e.preventDefault();
-        launch(page.href);
+        launch(page.href, item.anchor);
       });
       li.appendChild(a);
       sublist.appendChild(li);
@@ -307,13 +309,22 @@ const clientData = links.map((l) => ({
     renderSublist();
   }
 
+  // Launches the focused tile's page, deep-linked to whichever sub-item is
+  // currently selected — shared by the tile click and the Enter key, so
+  // keyboard navigation (Arrow keys to pick a sub-item, Enter to confirm)
+  // lands on that sub-item's section just like clicking it directly would.
+  function launchFocused() {
+    const page = data[focusIndex]!;
+    launch(page.href, page.items[subIndex]?.anchor);
+  }
+
   tiles.forEach((tile, i) => {
     tile.addEventListener("mouseenter", () => {
       if (i !== focusIndex) setFocus(i);
     });
     tile.addEventListener("click", (e) => {
       e.preventDefault();
-      if (i === focusIndex) launch(data[i]!.href);
+      if (i === focusIndex) launchFocused();
       else setFocus(i);
     });
   });
@@ -344,12 +355,19 @@ const clientData = links.map((l) => ({
     content.classList.add("content-enter");
   }
 
-  function launch(href: string) {
+  function launch(href: string, anchor?: string) {
     if (launching) return;
     if (href === currentHref) {
-      // Same section: no reload needed, just bring the content forward.
+      // Same section: no reload needed, just bring the content forward and
+      // scroll to the chosen sub-item (a plain in-page scroll — there's no
+      // navigation for the browser to resolve the #fragment against).
       closeNav();
       playContentEntrance();
+      if (anchor) {
+        requestAnimationFrame(() => {
+          document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
       return;
     }
     launching = true;
@@ -357,7 +375,7 @@ const clientData = links.map((l) => ({
     nav.classList.add("is-launching");
     tiles[focusIndex]?.classList.add("is-launch-tile");
     setTimeout(() => {
-      window.location.href = href;
+      window.location.href = anchor ? `${href}#${anchor}` : href;
     }, 380);
   }
 
@@ -398,7 +416,7 @@ const clientData = links.map((l) => ({
         break;
       case "Enter":
         e.preventDefault();
-        launch(data[focusIndex]!.href);
+        launchFocused();
         break;
       case "Escape":
         e.preventDefault();

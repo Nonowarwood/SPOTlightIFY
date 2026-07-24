@@ -3,7 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
 <BaseLayout title="Overview">
-  <section class="hero">
+  <section id="section-hero" class="hero">
     <p class="section-title">Temps d'écoute total</p>
     <p id="hero-number" class="hero-number tabular">—</p>
     <p id="hero-sub" class="hero-sub"></p>
@@ -25,7 +25,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <div id="daily-chart"></div>
       </div>
 
-      <div class="card">
+      <div id="section-top-tracks" class="card">
         <p id="top-tracks-label" class="section-title">Top titres</p>
         <div id="top-tracks-hero" class="ov-track-heroes"></div>
         <div id="top-tracks"></div>
@@ -63,7 +63,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         </div>
       </div>
 
-      <div class="card">
+      <div id="section-top-artists" class="card">
         <p id="top-artists-label" class="section-title">Top artistes</p>
         <ul id="artist-rail" class="ov-artist-rail"></ul>
       </div>
@@ -77,22 +77,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   <section id="approx-history-section" class="stack approx-section" hidden>
     <div class="approx-header">
-      <div>
+      <div class="approx-header-title">
         <p class="section-title">Aperçu longue durée</p>
-        <p class="approx-note">
-          Classement approximatif calculé par Spotify (pas nos stats précises minute par minute) —
-          en attendant l'import de ton historique complet.
-        </p>
+        <button
+          type="button"
+          id="approx-toggle-btn"
+          class="approx-toggle-btn"
+          aria-expanded="false"
+          aria-controls="approx-body"
+        >
+          Afficher
+        </button>
       </div>
-      <button
-        type="button"
-        id="approx-toggle-btn"
-        class="approx-toggle-btn"
-        aria-expanded="false"
-        aria-controls="approx-body"
-      >
-        Afficher
-      </button>
+      <p class="approx-note">
+        Classement approximatif calculé par Spotify (pas nos stats précises minute par minute) —
+        en attendant l'import de ton historique complet.
+      </p>
     </div>
 
     <div id="approx-body" class="stack" hidden>
@@ -522,19 +522,24 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   .approx-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
     margin-bottom: 0.5rem;
+  }
+
+  .approx-header-title {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .approx-header-title .section-title {
+    margin-bottom: 0;
   }
 
   .approx-note {
     color: var(--color-text-faint);
     font-size: 0.8rem;
-    margin: 0.25rem 0 0;
-    max-width: 40ch;
+    margin: 0.35rem 0 0;
+    max-width: 52ch;
     line-height: 1.5;
   }
 
@@ -669,6 +674,24 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     return div.innerHTML;
   }
 
+  // For embedding a JSON blob inside a double-quoted HTML attribute in a
+  // template string (escapeHtml doesn't escape quotes — fine for text nodes,
+  // not safe for attribute values).
+  function escapeAttr(s: string): string {
+    return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function detailAttr(data: {
+    kind: "track" | "artist" | "album";
+    name: string;
+    sublabel?: string | null;
+    imageUrl?: string | null;
+    stat?: string | null;
+    spotifyUrl?: string | null;
+  }): string {
+    return escapeAttr(JSON.stringify(data));
+  }
+
   function artHtml(item: RankedItem, cls: string, fallbackCls: string): string {
     if (item.imageUrl) return `<img class="${cls}" src="${item.imageUrl}" alt="" loading="lazy" />`;
     return `<span class="${cls} ${fallbackCls}">${escapeHtml(item.name.charAt(0).toUpperCase())}</span>`;
@@ -691,7 +714,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       el("recent-plays").innerHTML = recent.items
         .map(
           (item) => `
-        <div class="ov-track-hero">
+        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: item.name, sublabel: item.sublabel, imageUrl: item.imageUrl, spotifyUrl: item.spotifyUrl })}">
           ${
             item.imageUrl
               ? `<img class="ov-track-hero-art" src="${item.imageUrl}" alt="" loading="lazy" />`
@@ -759,7 +782,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .slice(0, 3)
       .map(
         (t) => `
-        <div class="ov-track-hero">
+        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: t.name, sublabel: t.sublabel, imageUrl: t.imageUrl, stat: `${formatNumber(t.minutes)} min écoutées`, spotifyUrl: t.spotifyUrl })}">
           ${artHtml(t, "ov-track-hero-art", "ov-album-art--fallback")}
           <div class="ov-track-hero-body">
             <span class="ov-track-hero-name">${escapeHtml(t.name)}</span>
@@ -772,7 +795,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     renderTopList(
       el("top-tracks"),
-      w.topTracks.slice(3, 12).map((t) => ({ label: t.name, sublabel: t.sublabel, value: t.minutes, imageUrl: t.imageUrl })),
+      w.topTracks.slice(3, 12).map((t) => ({
+        label: t.name,
+        sublabel: t.sublabel,
+        value: t.minutes,
+        imageUrl: t.imageUrl,
+        spotifyUrl: t.spotifyUrl,
+        kind: "track",
+      })),
       (n) => `${formatNumber(n)} min`,
     );
 
@@ -781,7 +811,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .slice(0, 8)
       .map(
         (a) => `
-        <div class="ov-album">
+        <div class="ov-album" data-detail="${detailAttr({ kind: "album", name: a.name, sublabel: a.sublabel, imageUrl: a.imageUrl, stat: `${formatNumber(a.minutes)} min écoutées`, spotifyUrl: a.spotifyUrl })}">
           ${artHtml(a, "ov-album-art", "ov-album-art--fallback")}
           <span class="ov-album-name">${escapeHtml(a.name)}</span>
           <span class="ov-album-sub">${a.sublabel ? escapeHtml(a.sublabel) + " · " : ""}${formatNumber(a.minutes)} min</span>
@@ -794,7 +824,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .slice(0, 8)
       .map(
         (a, i) => `
-        <li class="ov-artist">
+        <li class="ov-artist" data-detail="${detailAttr({ kind: "artist", name: a.name, stat: `${formatNumber(a.minutes)} min écoutées`, imageUrl: a.imageUrl, spotifyUrl: a.spotifyUrl })}">
           ${artHtml(a, "ov-artist-pic", "ov-artist-pic--fallback")}
           <span class="ov-artist-name">${escapeHtml(a.name)}</span>
           <span class="ov-artist-badge${i === 0 ? " is-gold" : ""}">${formatNumber(a.minutes)} min</span>
@@ -836,13 +866,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         approxToggleBtn.textContent = expanded ? "Afficher" : "Masquer";
       });
 
-      const asItems = (items: (typeof approx.mediumTerm.topArtists)) =>
-        items.slice(0, 20).map((a) => ({ label: a.name, sublabel: a.sublabel, imageUrl: a.imageUrl, value: a.minutes }));
+      const asItems = (items: (typeof approx.mediumTerm.topArtists), kind: "artist" | "track") =>
+        items.slice(0, 20).map((a) => ({
+          label: a.name,
+          sublabel: a.sublabel,
+          imageUrl: a.imageUrl,
+          value: a.minutes,
+          spotifyUrl: a.spotifyUrl,
+          kind,
+        }));
 
       function renderPeriod(period: "mediumTerm" | "longTerm") {
         const bucket = approx[period];
-        renderTopList(el("approx-artists"), asItems(bucket.topArtists), () => "", "circle");
-        renderTopList(el("approx-tracks"), asItems(bucket.topTracks), () => "");
+        renderTopList(el("approx-artists"), asItems(bucket.topArtists, "artist"), () => "", "circle");
+        renderTopList(el("approx-tracks"), asItems(bucket.topTracks, "track"), () => "");
       }
 
       renderPeriod("mediumTerm");

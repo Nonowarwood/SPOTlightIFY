@@ -1,5 +1,6 @@
 import type { AlbumImageCache, RawPlay } from "./lib/types.ts";
 import { effectiveMsPlayed } from "./lib/types.ts";
+import { trackUrl } from "./lib/spotify-links.ts";
 import type { RecordsData, RankedItem } from "../../src/lib/data-types.ts";
 
 const SESSION_GAP_MS = 30 * 60 * 1000; // a new session starts after 30 min of silence
@@ -82,6 +83,7 @@ function buildMostReplayed(plays: RawPlay[], albumImageCache: AlbumImageCache): 
       sublabel: sample.artist_name,
       minutes: count,
       imageUrl: sample.album_id ? albumImageCache[sample.album_id]?.imageUrl ?? null : null,
+      spotifyUrl: sample.track_uri ? trackUrl(sample.track_uri) : null,
     }));
 }
 

@@ -8,7 +8,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <p class="page-subtitle">Séries, sessions et obsessions.</p>
   </header>
   <section class="stack">
-    <div class="grid-2">
+    <div id="section-streaks" class="grid-2">
       <div class="card">
         <p class="section-title">Plus longue série</p>
         <p id="stat-longest-streak" class="stat-value tabular">—</p>
@@ -23,12 +23,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <p class="section-title">Taux de skip</p>
         <p id="stat-skip-rate" class="stat-value tabular">—</p>
       </div>
-      <div class="card">
+      <div id="section-sessions" class="card">
         <p class="section-title">Session la plus longue</p>
         <p id="stat-longest-session" class="stat-value tabular">—</p>
       </div>
     </div>
-    <div class="card">
+    <div id="section-most-replayed" class="card">
       <p class="section-title">Titres les plus rejoués</p>
       <div id="most-replayed"></div>
     </div>
@@ -67,7 +67,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     renderTopList(
       document.getElementById("most-replayed")!,
-      data.mostReplayed.map((t) => ({ label: t.name, sublabel: t.sublabel, value: t.minutes, imageUrl: t.imageUrl })),
+      data.mostReplayed.map((t) => ({
+        label: t.name,
+        sublabel: t.sublabel,
+        value: t.minutes,
+        imageUrl: t.imageUrl,
+        spotifyUrl: t.spotifyUrl,
+        kind: "track",
+      })),
       (n) => `${n}×`,
     );
   });

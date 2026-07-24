@@ -11,6 +11,8 @@ export interface RankedItem {
   sublabel?: string;
   minutes: number;
   imageUrl?: string | null;
+  /** open.spotify.com link for this track/artist/album, when its id is known. */
+  spotifyUrl?: string | null;
 }
 
 export interface OverviewWindow {
@@ -98,7 +100,7 @@ export interface MetaData {
  *  individual plays (title/artist/cover only), a conscious, narrow exception
  *  to the aggregate-only rule at the top of this file. */
 export interface RecentPlaysData {
-  items: { name: string; sublabel: string; imageUrl: string | null }[];
+  items: { name: string; sublabel: string; imageUrl: string | null; spotifyUrl: string | null }[];
 }
 
 /** Live status from the Cloudflare Pages Function at /api/now-playing —

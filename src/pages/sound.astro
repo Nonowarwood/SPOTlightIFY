@@ -8,18 +8,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <p class="page-subtitle">Ce que tu écoutes, et son ambiance.</p>
   </header>
   <section class="stack">
-    <div class="card">
+    <div id="section-genres" class="card">
       <p class="section-title">Genres les plus écoutés</p>
       <div id="genre-list"></div>
     </div>
-    <div id="mood-card" class="card" hidden>
-      <p class="section-title">Ambiance moyenne</p>
-      <div id="mood-stats" class="grid-2"></div>
+    <div id="section-ambiance">
+      <div id="mood-card" class="card" hidden>
+        <p class="section-title">Ambiance moyenne</p>
+        <div id="mood-stats" class="grid-2"></div>
+      </div>
+      <p id="mood-unavailable" class="empty-state" hidden>
+        L'analyse d'ambiance (énergie, valence, danceability) nécessite un accès étendu à l'API
+        Spotify que cette app n'a pas — seule l'analyse par genre est disponible.
+      </p>
     </div>
-    <p id="mood-unavailable" class="empty-state" hidden>
-      L'analyse d'ambiance (énergie, valence, danceability) nécessite un accès étendu à l'API
-      Spotify que cette app n'a pas — seule l'analyse par genre est disponible.
-    </p>
   </section>
 </BaseLayout>
 
