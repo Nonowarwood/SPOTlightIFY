@@ -33,6 +33,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     </div>
 
     <aside class="dash-rail stack">
+      <div id="now-playing-card" class="card ov-now-playing" hidden>
+        <p class="section-title ov-now-playing-label"><span class="ov-live-dot"></span>En ce moment</p>
+        <div class="ov-now-playing-body">
+          <img id="np-art" class="ov-now-playing-art" alt="" />
+          <div class="ov-now-playing-meta">
+            <span id="np-track" class="ov-now-playing-track"></span>
+            <span id="np-artist" class="ov-now-playing-artist"></span>
+          </div>
+        </div>
+        <div class="ov-now-playing-progress">
+          <div id="np-progress-bar" class="ov-now-playing-progress-fill"></div>
+        </div>
+      </div>
+
       <div class="ov-mini-row">
         <div class="card ov-mini">
           <p class="section-title">Titres</p>
@@ -148,6 +162,91 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ov-period-label {
     font-size: 0.75rem;
     color: var(--color-text-faint);
+  }
+
+  /* --- Now playing card ----------------------------------------------------- */
+  .ov-now-playing {
+    padding: 1.1rem 1.25rem;
+  }
+
+  .ov-now-playing-label {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0.75rem;
+  }
+
+  .ov-live-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--color-cat-5);
+    margin-right: 0.45rem;
+    animation: ov-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes ov-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .ov-now-playing-body {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .ov-now-playing-art {
+    width: 3.4rem;
+    height: 3.4rem;
+    border-radius: 12px;
+    object-fit: cover;
+    flex-shrink: 0;
+    display: block;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .ov-now-playing-meta {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .ov-now-playing-track {
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ov-now-playing-artist {
+    font-size: 0.78rem;
+    color: var(--color-text-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ov-now-playing-progress {
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    margin-top: 0.9rem;
+    overflow: hidden;
+  }
+
+  .ov-now-playing-progress-fill {
+    height: 100%;
+    background: var(--color-accent);
+    border-radius: 999px;
+    transition: width 1s linear;
   }
 
   .ov-mini-row {
@@ -445,10 +544,50 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   import { animateBigNumber } from "../components/charts/bigNumber.ts";
   import { renderTopList } from "../components/charts/topList.ts";
   import { renderTrendLine } from "../components/charts/trendLine.ts";
-  import type { ApproxHistoryData, MetaData, OverviewData, RankedItem, TrendsData } from "../lib/data-types.ts";
+  import type {
+    ApproxHistoryData,
+    MetaData,
+    NowPlayingData,
+    OverviewData,
+    RankedItem,
+    TrendsData,
+  } from "../lib/data-types.ts";
 
   function el(id: string): HTMLElement {
     return document.getElementById(id)!;
+  }
+
+  async function fetchNowPlaying(): Promise<void> {
+    const card = el("now-playing-card");
+    try {
+      const res = await fetch(`${import.meta.env.BASE_URL}api/now-playing`);
+      if (!res.ok) {
+        card.hidden = true;
+        return;
+      }
+      const data = (await res.json()) as NowPlayingData;
+      if (!data.isPlaying || !data.track) {
+        card.hidden = true;
+        return;
+      }
+
+      card.hidden = false;
+      el("np-track").textContent = data.track;
+      el("np-artist").textContent = data.artist ?? "";
+
+      const art = el("np-art") as HTMLImageElement;
+      if (data.albumArt) {
+        art.src = data.albumArt;
+        art.style.visibility = "visible";
+      } else {
+        art.style.visibility = "hidden";
+      }
+
+      const pct = data.durationMs ? Math.min(100, ((data.progressMs ?? 0) / data.durationMs) * 100) : 0;
+      (el("np-progress-bar") as HTMLElement).style.width = `${pct}%`;
+    } catch {
+      card.hidden = true;
+    }
   }
 
   function escapeHtml(s: string): string {
@@ -463,6 +602,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   onUnlock(async () => {
+    void fetchNowPlaying();
+    let nowPlayingInterval = window.setInterval(fetchNowPlaying, 15_000);
+    document.addEventListener("visibilitychange", () => {
+      window.clearInterval(nowPlayingInterval);
+      if (!document.hidden) {
+        void fetchNowPlaying();
+        nowPlayingInterval = window.setInterval(fetchNowPlaying, 15_000);
+      }
+    });
+
     const res = await fetch(`${import.meta.env.BASE_URL}data/overview.json`);
     if (!res.ok) return;
     const data = (await res.json()) as OverviewData;

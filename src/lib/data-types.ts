@@ -91,3 +91,15 @@ export interface MetaData {
   soundAvailable: boolean;
   approxHistoryAvailable: boolean;
 }
+
+/** Live status from the Cloudflare Pages Function at /api/now-playing —
+ *  not part of the aggregate pipeline, fetched directly by the client. */
+export interface NowPlayingData {
+  isPlaying: boolean;
+  track?: string;
+  artist?: string;
+  album?: string;
+  albumArt?: string | null;
+  progressMs?: number;
+  durationMs?: number;
+}
