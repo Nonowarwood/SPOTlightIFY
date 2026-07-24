@@ -169,10 +169,14 @@ export function renderTrendLine(
         }
       }
       focusDot.attr("cx", x(nearest.date)).attr("cy", y(nearest.value)).style("opacity", 1);
-      const [pageX, pageY] = pointer(event, document.body);
+      // .chart-tooltip is `position: fixed` (viewport-relative) — must use
+      // clientX/clientY here, not d3's pointer(event, document.body) (page-
+      // relative, includes scroll offset), which is what was pushing the
+      // tooltip far below the cursor once the page was scrolled.
+      const mouseEvent = event as MouseEvent;
       showTooltip(
-        pageX,
-        pageY,
+        mouseEvent.clientX,
+        mouseEvent.clientY,
         `<strong>${nearest.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><br/>${formatValue(nearest.value)}`,
       );
     });

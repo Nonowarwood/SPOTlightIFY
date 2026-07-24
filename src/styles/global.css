@@ -71,17 +71,44 @@ body {
   position: relative;
 }
 
-/* The XMB dashboard's blue backdrop, carried into the content screens —
- * bright glow up top fading into depth, fixed across scroll. */
+/* Looping ambient video backdrop, fixed across scroll. */
+.bg-video {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* Dark tint over the video so foreground text/cards stay legible — same
+ * "XMB blue glow" gradient as before, now a translucent overlay letting
+ * the video show through instead of being the whole background. */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 110% 70% at 25% -15%, #2a6db5 0%, transparent 58%),
-    radial-gradient(ellipse 70% 50% at 100% 110%, #1b4676 0%, transparent 60%),
-    linear-gradient(165deg, #143a5f 0%, var(--color-page) 55%, #0a1930 100%);
+    radial-gradient(ellipse 110% 70% at 25% -15%, rgba(42, 109, 181, 0.35) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 50% at 100% 110%, rgba(27, 70, 118, 0.35) 0%, transparent 60%),
+    linear-gradient(165deg, rgba(20, 58, 95, 0.55) 0%, rgba(14, 33, 56, 0.75) 55%, rgba(10, 25, 48, 0.92) 100%);
+}
+
+/* Respect reduced-motion: hide the video and fall back to the original
+ * fully-opaque static gradient instead of a dimmer, video-less tint. */
+@media (prefers-reduced-motion: reduce) {
+  .bg-video {
+    display: none;
+  }
+
+  body::before {
+    background:
+      radial-gradient(ellipse 110% 70% at 25% -15%, #2a6db5 0%, transparent 58%),
+      radial-gradient(ellipse 70% 50% at 100% 110%, #1b4676 0%, transparent 60%),
+      linear-gradient(165deg, #143a5f 0%, var(--color-page) 55%, #0a1930 100%);
+  }
 }
 
 h1,
@@ -169,6 +196,14 @@ a {
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+}
+
+/* `.stack`'s `display: flex` has the same specificity as the browser's
+ * default `[hidden] { display: none }` rule, and author rules always win
+ * that tie — so `<div class="stack" hidden>` alone never actually hides.
+ * This override breaks the tie in `hidden`'s favor for every `.stack` user. */
+.stack[hidden] {
+  display: none;
 }
 
 /* Shared chart chrome */

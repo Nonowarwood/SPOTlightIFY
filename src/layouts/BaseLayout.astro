@@ -19,6 +19,18 @@ const { title } = Astro.props;
     <title>{title} — SPOTlightIFY</title>
   </head>
   <body>
+    <video
+      class="bg-video"
+      autoplay
+      muted
+      loop
+      playsinline
+      disablepictureinpicture
+      disableRemotePlayback
+      poster={`${import.meta.env.BASE_URL}bg-poster.jpg`}
+    >
+      <source src={`${import.meta.env.BASE_URL}bg.mp4`} type="video/mp4" />
+    </video>
     <PassphraseGate />
     <SectionNav />
     <div id="app-content">

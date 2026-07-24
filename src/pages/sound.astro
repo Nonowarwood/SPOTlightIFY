@@ -10,7 +10,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   <section class="stack">
     <div class="card">
       <p class="section-title">Genres les plus écoutés</p>
-      <div id="genre-donut"></div>
+      <div id="genre-list"></div>
     </div>
     <div id="mood-card" class="card" hidden>
       <p class="section-title">Ambiance moyenne</p>
@@ -38,14 +38,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <script>
   import { onUnlock } from "../lib/gate.ts";
-  import { renderGenreDonut } from "../components/charts/genreDonut.ts";
+  import { renderTopList } from "../components/charts/topList.ts";
+  import { formatNumber } from "../lib/theme.ts";
   import type { GenresData, MetaData, SoundData } from "../lib/data-types.ts";
 
   onUnlock(async () => {
     const genresRes = await fetch(`${import.meta.env.BASE_URL}data/genres.json`);
     if (genresRes.ok) {
       const genres = (await genresRes.json()) as GenresData;
-      renderGenreDonut(document.getElementById("genre-donut")!, genres.topGenres);
+      renderTopList(
+        document.getElementById("genre-list")!,
+        genres.topGenres.map((g) => ({ label: g.name, value: g.minutes })),
+        (n) => `${formatNumber(n)} min`,
+      );
     }
 
     const metaRes = await fetch(`${import.meta.env.BASE_URL}data/meta.json`);
