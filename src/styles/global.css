@@ -1,6 +1,23 @@
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/sora";
 
+/* Registering these as animatable <percentage> lets the browser interpolate
+ * the radial-gradient's position smoothly when JS updates it on pointer
+ * move (see the tracking script in BaseLayout.astro) — without this, a
+ * custom property change snaps instantly, no matter what `transition`
+ * says, because the browser has no idea it's an animatable value. */
+@property --glass-mx {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 12%;
+}
+
+@property --glass-my {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: -10%;
+}
+
 :root {
   /* Surfaces — the XMB navigation screen's deep-blue universe, lightened:
    * content lives in the same world as the dashboard, a notch brighter. */
@@ -63,7 +80,9 @@
    * Current recipe: a much more transparent tinted base (so the loosened
    * body::before tint's video shows through vividly once blurred+
    * saturated), a highlight that's a radial hot-spot anchored top-left
-   * like light catching a curved corner instead of a flat gradient band,
+   * by default — but tracks the pointer per-surface via --glass-mx/-my
+   * (set in JS, see BaseLayout.astro) so it behaves like light actually
+   * catching a curved pane as you move over it, not a static decal —
    * and a soft, low-opacity full-perimeter edge (a hairline catching
    * light, not a solid border) plus a brighter arc only along the top.
    * One formula site-wide, not a per-component variant. */
@@ -71,7 +90,7 @@
   --glass-saturate: 2.4;
   --glass-bg: color-mix(in srgb, var(--color-card) 32%, transparent);
   --glass-bg-hover: color-mix(in srgb, var(--color-card) 42%, transparent);
-  --glass-highlight: radial-gradient(120% 90% at 12% -10%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0) 58%);
+  --glass-highlight: radial-gradient(120% 90% at var(--glass-mx, 12%) var(--glass-my, -10%), rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0) 58%);
   --glass-border: rgba(255, 255, 255, 0.14);
   --glass-rim-top: rgba(255, 255, 255, 0.65);
   --glass-rim-bottom: rgba(255, 255, 255, 0.08);
@@ -196,7 +215,7 @@ a {
     inset 0 -1px 0 var(--glass-rim-bottom),
     var(--glass-edge),
     0 24px 60px rgba(0, 0, 0, 0.55);
-  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, --glass-mx 0.35s ease, --glass-my 0.35s ease;
 }
 
 .card:hover {

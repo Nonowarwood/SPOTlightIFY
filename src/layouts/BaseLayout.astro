@@ -59,5 +59,49 @@ const { title } = Astro.props;
         }
       });
     </script>
+    <script>
+      // Liquid Glass highlight follows the pointer: as you move over a glass
+      // surface, its --glass-mx/--glass-my custom properties (consumed by
+      // --glass-highlight in global.css) update to the cursor's position
+      // within that element, so the specular hot-spot tracks like light
+      // catching a tilted pane — not a looping/ambient effect, purely a
+      // response to real pointer input. Delegated on document (not bound
+      // per-element) so it also covers cards injected later by page scripts
+      // (e.g. the fetched "recent plays" tiles).
+      const GLASS_SELECTOR =
+        ".card, .gate-card, .menu-btn, .xmb-tile, .xmb-sub.is-selected .xmb-sub-icon, .ov-track-hero";
+
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!reduceMotion) {
+        document.addEventListener(
+          "pointermove",
+          (e) => {
+            const target = e.target as Element | null;
+            const el = target?.closest<HTMLElement>(GLASS_SELECTOR);
+            if (!el) return;
+            const rect = el.getBoundingClientRect();
+            const mx = ((e.clientX - rect.left) / rect.width) * 100;
+            const my = ((e.clientY - rect.top) / rect.height) * 100;
+            el.style.setProperty("--glass-mx", `${mx}%`);
+            el.style.setProperty("--glass-my", `${my}%`);
+          },
+          { passive: true },
+        );
+
+        document.addEventListener(
+          "pointerout",
+          (e) => {
+            const target = e.target as Element | null;
+            const el = target?.closest<HTMLElement>(GLASS_SELECTOR);
+            if (el && !el.contains(e.relatedTarget as Node | null)) {
+              el.style.removeProperty("--glass-mx");
+              el.style.removeProperty("--glass-my");
+            }
+          },
+          { passive: true },
+        );
+      }
+    </script>
   </body>
 </html>

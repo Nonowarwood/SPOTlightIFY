@@ -508,7 +508,7 @@ const clientData = links.map((l) => ({
     padding: 0.45rem 0.95rem;
     cursor: pointer;
     box-shadow: inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1px 0 var(--glass-rim-bottom), var(--glass-edge);
-    transition: box-shadow 0.2s ease;
+    transition: box-shadow 0.2s ease, --glass-mx 0.35s ease, --glass-my 0.35s ease;
   }
 
   /* Same hover-triggered specular sweep as the gate's submit button. */
@@ -741,7 +741,9 @@ const clientData = links.map((l) => ({
       transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
       background-color 0.3s ease,
       color 0.3s ease,
-      box-shadow 0.45s ease;
+      box-shadow 0.45s ease,
+      --glass-mx 0.35s ease,
+      --glass-my 0.35s ease;
   }
 
   .xmb-tile-icon {
