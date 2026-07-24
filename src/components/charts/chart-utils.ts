@@ -8,7 +8,9 @@ export interface ChartMargin {
   left: number;
 }
 
-export const DEFAULT_MARGIN: ChartMargin = { top: 16, right: 16, bottom: 28, left: 44 };
+// left: 44 clipped 3-digit "NNN min" y-axis labels (text-anchor: end labels
+// overflowing the SVG viewBox, which clips by default) — 58 fits them.
+export const DEFAULT_MARGIN: ChartMargin = { top: 16, right: 16, bottom: 28, left: 58 };
 
 /**
  * Creates (or reuses) an SVG inside `container`, sized to the container's

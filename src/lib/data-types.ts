@@ -92,6 +92,15 @@ export interface MetaData {
   approxHistoryAvailable: boolean;
 }
 
+/** Most-recent-first list of individual plays for the "Dernières écoutes"
+ *  Overview section. Deliberately excludes played_at/any timestamp — this is
+ *  the one place in the pipeline that exposes an ordered sequence of
+ *  individual plays (title/artist/cover only), a conscious, narrow exception
+ *  to the aggregate-only rule at the top of this file. */
+export interface RecentPlaysData {
+  items: { name: string; sublabel: string; imageUrl: string | null }[];
+}
+
 /** Live status from the Cloudflare Pages Function at /api/now-playing —
  *  not part of the aggregate pipeline, fetched directly by the client. */
 export interface NowPlayingData {

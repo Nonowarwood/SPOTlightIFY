@@ -19,7 +19,7 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
   }
 
   const byDate = new Map(days.map((d) => [d.date, d.minutes]));
-  const dates = days.map((d) => new Date(d.date));
+  const dates = days.map((d) => parseDateKey(d.date));
   const start = timeWeek.floor(new Date(Math.min(...dates.map((d) => d.getTime()))));
   const end = new Date(Math.max(...dates.map((d) => d.getTime())));
   const allDays = timeDay.range(start, timeDay.offset(end, 1));
@@ -87,4 +87,14 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
 
 function toDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// `new Date("YYYY-MM-DD")` parses as UTC midnight, which then disagreed with
+// the local getters (getDay/getMonth/...) used everywhere else in this file
+// — could shift a cell by a day depending on the viewer's timezone. Parsing
+// the Y/M/D components into a local-time constructor keeps everything
+// (this, toDateKey, and the local Date getters below) on the same clock.
+function parseDateKey(key: string): Date {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y!, m! - 1, d!);
 }

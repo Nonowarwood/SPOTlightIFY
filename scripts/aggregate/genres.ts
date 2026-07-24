@@ -2,7 +2,10 @@ import type { ArtistGenreCache, RawPlay } from "./lib/types.ts";
 import { effectiveMsPlayed } from "./lib/types.ts";
 import type { GenresData } from "../../src/lib/data-types.ts";
 
-const TOP_N = 12;
+// Capped at 8 to match CATEGORICAL_COLORS' length (src/lib/theme.ts) — more
+// slices than colors means the donut chart repeats colors, which reads as
+// two genres being the same category.
+const TOP_N = 8;
 
 /** When an artist has multiple genres, split their listening minutes evenly
  *  across those genres so per-genre totals still sum to the real total. */

@@ -10,6 +10,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <p id="coverage-note" class="coverage-note" hidden></p>
   </section>
 
+  <div class="card ov-recent-plays-card">
+    <p class="section-title">Dernières écoutes</p>
+    <div id="recent-plays" class="ov-track-heroes"></div>
+  </div>
+
   <div class="dash-grid">
     <div class="dash-main stack">
       <div class="card">
@@ -79,20 +84,32 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           en attendant l'import de ton historique complet.
         </p>
       </div>
+      <button
+        type="button"
+        id="approx-toggle-btn"
+        class="approx-toggle-btn"
+        aria-expanded="false"
+        aria-controls="approx-body"
+      >
+        Afficher
+      </button>
+    </div>
+
+    <div id="approx-body" class="stack" hidden>
       <div class="period-toggle" role="group" aria-label="Période">
         <button type="button" class="period-btn is-active" data-period="mediumTerm">6 mois</button>
         <button type="button" class="period-btn" data-period="longTerm">Longue durée</button>
       </div>
-    </div>
 
-    <div class="grid-2">
-      <div class="card">
-        <p class="section-title">Top artistes</p>
-        <div id="approx-artists"></div>
-      </div>
-      <div class="card">
-        <p class="section-title">Top titres</p>
-        <div id="approx-tracks"></div>
+      <div class="grid-2">
+        <div class="card">
+          <p class="section-title">Top artistes</p>
+          <div id="approx-artists"></div>
+        </div>
+        <div class="card">
+          <p class="section-title">Top titres</p>
+          <div id="approx-tracks"></div>
+        </div>
       </div>
     </div>
   </section>
@@ -136,6 +153,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     margin-top: 0.7rem;
     max-width: 46ch;
     line-height: 1.5;
+  }
+
+  .ov-recent-plays-card {
+    margin-bottom: 1.25rem;
   }
 
   /* --- Dashboard grid ----------------------------------------------------- */
@@ -193,6 +214,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     50% {
       opacity: 0.35;
     }
+  }
+
+  .ov-now-playing.is-paused .ov-live-dot {
+    animation: none;
+    opacity: 0.4;
+    background: var(--color-text-faint);
   }
 
   .ov-now-playing-body {
@@ -504,6 +531,26 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     line-height: 1.5;
   }
 
+  .approx-toggle-btn {
+    appearance: none;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-text-muted);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.45rem 1rem;
+    border-radius: 10px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .approx-toggle-btn:hover {
+    color: var(--color-text);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
   .period-toggle {
     display: inline-flex;
     background: rgba(255, 255, 255, 0.08);
@@ -550,11 +597,27 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     NowPlayingData,
     OverviewData,
     RankedItem,
+    RecentPlaysData,
     TrendsData,
   } from "../lib/data-types.ts";
 
   function el(id: string): HTMLElement {
     return document.getElementById(id)!;
+  }
+
+  // Animates the fill from its current position to 100% over exactly the
+  // remaining track time, via a single CSS transition — so it advances
+  // smoothly every frame between polls instead of jumping every 15s. The
+  // next poll just resets this transition, which both resyncs any drift
+  // and naturally freezes the bar in place when `animate` is false (paused).
+  function setProgressBar(bar: HTMLElement, pct: number, remainingMs: number, animate: boolean): void {
+    bar.style.transition = "none";
+    bar.style.width = `${pct}%`;
+    if (animate && remainingMs > 0) {
+      void bar.offsetWidth; // force reflow so the transition change below applies
+      bar.style.transition = `width ${remainingMs}ms linear`;
+      bar.style.width = "100%";
+    }
   }
 
   async function fetchNowPlaying(): Promise<void> {
@@ -566,12 +629,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         return;
       }
       const data = (await res.json()) as NowPlayingData;
-      if (!data.isPlaying || !data.track) {
+      if (!data.track) {
         card.hidden = true;
         return;
       }
 
       card.hidden = false;
+      card.classList.toggle("is-paused", !data.isPlaying);
       el("np-track").textContent = data.track;
       el("np-artist").textContent = data.artist ?? "";
 
@@ -583,8 +647,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         art.style.visibility = "hidden";
       }
 
-      const pct = data.durationMs ? Math.min(100, ((data.progressMs ?? 0) / data.durationMs) * 100) : 0;
-      (el("np-progress-bar") as HTMLElement).style.width = `${pct}%`;
+      const durationMs = data.durationMs ?? 0;
+      const progressMs = Math.min(durationMs, data.progressMs ?? 0);
+      const pct = durationMs ? (progressMs / durationMs) * 100 : 0;
+      setProgressBar(el("np-progress-bar") as HTMLElement, pct, durationMs - progressMs, data.isPlaying);
     } catch {
       card.hidden = true;
     }
@@ -611,6 +677,27 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         nowPlayingInterval = window.setInterval(fetchNowPlaying, 15_000);
       }
     });
+
+    const recentRes = await fetch(`${import.meta.env.BASE_URL}data/recent-plays.json`);
+    if (recentRes.ok) {
+      const recent = (await recentRes.json()) as RecentPlaysData;
+      el("recent-plays").innerHTML = recent.items
+        .map(
+          (item) => `
+        <div class="ov-track-hero">
+          ${
+            item.imageUrl
+              ? `<img class="ov-track-hero-art" src="${item.imageUrl}" alt="" loading="lazy" />`
+              : `<span class="ov-track-hero-art ov-album-art--fallback">${escapeHtml(item.name.charAt(0).toUpperCase())}</span>`
+          }
+          <div class="ov-track-hero-body">
+            <span class="ov-track-hero-name">${escapeHtml(item.name)}</span>
+            <span class="ov-track-hero-artist">${escapeHtml(item.sublabel)}</span>
+          </div>
+        </div>`,
+        )
+        .join("");
+    }
 
     const res = await fetch(`${import.meta.env.BASE_URL}data/overview.json`);
     if (!res.ok) return;
@@ -732,6 +819,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     if (approxRes.ok) {
       const approx = (await approxRes.json()) as ApproxHistoryData;
       el("approx-history-section").hidden = false;
+
+      const approxToggleBtn = el("approx-toggle-btn") as HTMLButtonElement;
+      const approxBody = el("approx-body");
+      approxToggleBtn.addEventListener("click", () => {
+        const expanded = approxToggleBtn.getAttribute("aria-expanded") === "true";
+        approxBody.hidden = expanded;
+        approxToggleBtn.setAttribute("aria-expanded", String(!expanded));
+        approxToggleBtn.textContent = expanded ? "Afficher" : "Masquer";
+      });
 
       const asItems = (items: (typeof approx.mediumTerm.topArtists)) =>
         items.slice(0, 20).map((a) => ({ label: a.name, sublabel: a.sublabel, imageUrl: a.imageUrl, value: a.minutes }));

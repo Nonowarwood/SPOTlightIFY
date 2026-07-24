@@ -19,6 +19,7 @@ import { buildGenres } from "./genres.ts";
 import { buildSound } from "./sound.ts";
 import { buildRecords } from "./records.ts";
 import { buildApproxHistory } from "./approx-history.ts";
+import { buildRecentPlays } from "./recent-plays.ts";
 import type { MetaData } from "../../src/lib/data-types.ts";
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB — a legitimate aggregate file should never get near this
@@ -56,6 +57,7 @@ async function main() {
   const sound = await buildSound(dataRoot, plays);
   const records = buildRecords(plays, albumImageCache);
   const approxHistory = await buildApproxHistory(dataRoot);
+  const recentPlays = buildRecentPlays(plays, albumImageCache);
 
   await writeJson(`${outDir}/overview.json`, overview);
   await writeJson(`${outDir}/trends.json`, trends);
@@ -65,6 +67,7 @@ async function main() {
 
   await writeJson(`${outDir}/records.json`, records);
   if (approxHistory) await writeJson(`${outDir}/approx-history.json`, approxHistory);
+  await writeJson(`${outDir}/recent-plays.json`, recentPlays);
 
   const meta: MetaData = {
     generatedAt: new Date().toISOString(),
