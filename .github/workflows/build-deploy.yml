@@ -2,7 +2,10 @@ name: Build and deploy
 
 on:
   schedule:
-    - cron: "0 6,14,22 * * *"
+    # Floor allowed by GitHub Actions (5 min) — mostly a safety-net rebuild;
+    # the real driver is spotlightify-data's poll-recently-played workflow
+    # nudging this one via workflow_dispatch whenever new plays land.
+    - cron: "*/5 * * * *"
   workflow_dispatch: {}
   push:
     branches: [main]
