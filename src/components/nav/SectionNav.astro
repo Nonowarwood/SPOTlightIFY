@@ -619,15 +619,20 @@ const clientData = links.map((l) => ({
     }
   }
 
-  /* --- Background: deep PS3 blue + drifting glow + moving ribbon ---------- */
+  /* --- Background: translucent tint over the page's video backdrop -------- */
+  /* .xmb is `position: fixed` with its own isolated stacking context above
+   * everything else on the page (z-index: 60) — this tint sits above the
+   * <video class="bg-video"> from BaseLayout regardless of either element's
+   * own z-index, so it must stay translucent (not the old opaque gradient)
+   * for the video to show through while the nav is open. */
   .xmb-bg {
     position: absolute;
     inset: 0;
     z-index: -3;
     background:
-      radial-gradient(ellipse 120% 90% at 20% -10%, #2a6db5 0%, transparent 55%),
-      radial-gradient(ellipse 90% 70% at 85% 105%, #123a6a 0%, transparent 60%),
-      linear-gradient(160deg, #0d2c52 0%, #0a2140 45%, #071528 100%);
+      radial-gradient(ellipse 120% 90% at 20% -10%, rgba(42, 109, 181, 0.35) 0%, transparent 55%),
+      radial-gradient(ellipse 90% 70% at 85% 105%, rgba(18, 58, 106, 0.35) 0%, transparent 60%),
+      linear-gradient(160deg, rgba(13, 44, 82, 0.55) 0%, rgba(10, 33, 64, 0.75) 45%, rgba(7, 21, 40, 0.92) 100%);
   }
 
   .xmb-ribbon {
@@ -964,6 +969,15 @@ const clientData = links.map((l) => ({
 
   /* --- Reduced motion ----------------------------------------------------- */
   @media (prefers-reduced-motion: reduce) {
+    /* The video backdrop is hidden in this mode (see global.css) — restore
+     * .xmb-bg's original opaque gradient instead of a dim, video-less tint. */
+    .xmb-bg {
+      background:
+        radial-gradient(ellipse 120% 90% at 20% -10%, #2a6db5 0%, transparent 55%),
+        radial-gradient(ellipse 90% 70% at 85% 105%, #123a6a 0%, transparent 60%),
+        linear-gradient(160deg, #0d2c52 0%, #0a2140 45%, #071528 100%);
+    }
+
     .xmb-ribbon,
     .xmb-sweep,
     .xmb-tile.is-focused,
