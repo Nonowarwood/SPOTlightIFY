@@ -49,30 +49,33 @@
   --radius-card: 24px;
   --radius-bar: 999px;
 
-  /* Apple "Liquid Glass" style, shared by every panel surface (cards,
-   * tooltip, nav buttons, gate). Navy-on-navy (page, card and video all
-   * share the same hue) meant an earlier version of this recipe barely
-   * showed up — real frosted glass reads as glass because it's *lighter*
-   * than what's behind it, not just a tinted, blurred copy of it. Four
-   * ingredients now:
-   * (1) a milky white-mixed base (not just the card color at low alpha)
-   *     so the panel has real lightness contrast against the page,
-   * (2) strong blur+saturate so color from the video still pops through,
-   * (3) a bright highlight layered into the background gradient, like
-   *     light grazing the top of a curved glass pane,
-   * (4) a full-perimeter edge ring (box-shadow spread, not just a top/
-   *     bottom inset) plus a bright top / dim bottom rim on top of it —
-   *     a glass pane needs a visible edge all the way around.
+  /* Apple "Liquid Glass" style (Control Center reference), shared by every
+   * panel surface (cards, tooltip, nav buttons, gate). Two earlier passes
+   * both erred toward looking like a solid tinted card, not glass:
+   * - pass 1: navy-on-navy (page, card and video all the same hue) with a
+   *   near-opaque dark tint sitting between the video and every card meant
+   *   there was barely any color left for blur+saturate to work with.
+   * - pass 2: fixed the contrast by mixing white into the base, but that
+   *   made every panel a flat milky slab — real Liquid Glass stays mostly
+   *   *transparent*, letting the vividly blurred backdrop itself be the
+   *   color, with light concentrated in one directional hot-spot rather
+   *   than a uniform wash.
+   * Current recipe: a much more transparent tinted base (so the loosened
+   * body::before tint's video shows through vividly once blurred+
+   * saturated), a highlight that's a radial hot-spot anchored top-left
+   * like light catching a curved corner instead of a flat gradient band,
+   * and a soft, low-opacity full-perimeter edge (a hairline catching
+   * light, not a solid border) plus a brighter arc only along the top.
    * One formula site-wide, not a per-component variant. */
-  --glass-blur: 34px;
-  --glass-saturate: 2.2;
-  --glass-bg: color-mix(in srgb, white 12%, color-mix(in srgb, var(--color-card) 46%, transparent));
-  --glass-bg-hover: color-mix(in srgb, white 16%, color-mix(in srgb, var(--color-card) 58%, transparent));
-  --glass-highlight: linear-gradient(165deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.1) 30%, rgba(255, 255, 255, 0) 55%);
+  --glass-blur: 40px;
+  --glass-saturate: 2.4;
+  --glass-bg: color-mix(in srgb, var(--color-card) 32%, transparent);
+  --glass-bg-hover: color-mix(in srgb, var(--color-card) 42%, transparent);
+  --glass-highlight: radial-gradient(120% 90% at 12% -10%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0.14) 30%, rgba(255, 255, 255, 0) 58%);
   --glass-border: rgba(255, 255, 255, 0.14);
-  --glass-rim-top: rgba(255, 255, 255, 0.85);
-  --glass-rim-bottom: rgba(255, 255, 255, 0.12);
-  --glass-edge: 0 0 0 1px rgba(255, 255, 255, 0.28);
+  --glass-rim-top: rgba(255, 255, 255, 0.65);
+  --glass-rim-bottom: rgba(255, 255, 255, 0.08);
+  --glass-edge: 0 0 0 1px rgba(255, 255, 255, 0.16);
 
   color-scheme: dark;
 }
@@ -109,16 +112,21 @@ body {
 
 /* Dark tint over the video so foreground text/cards stay legible — same
  * "XMB blue glow" gradient as before, now a translucent overlay letting
- * the video show through instead of being the whole background. */
+ * the video show through instead of being the whole background. Kept
+ * deliberately lighter than the first pass: at ~90% opacity the video was
+ * flattened to near-solid navy by the time it reached the page, so glass
+ * cards had nothing colorful left to blur/saturate — this now stops at
+ * 55%, close to what real Apple Liquid Glass backdrops rely on (a vivid
+ * wallpaper that isn't muted before the glass gets to it). */
 body::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(ellipse 110% 70% at 25% -15%, rgba(42, 109, 181, 0.35) 0%, transparent 58%),
-    radial-gradient(ellipse 70% 50% at 100% 110%, rgba(27, 70, 118, 0.35) 0%, transparent 60%),
-    linear-gradient(165deg, rgba(20, 58, 95, 0.55) 0%, rgba(14, 33, 56, 0.75) 55%, rgba(10, 25, 48, 0.92) 100%);
+    radial-gradient(ellipse 110% 70% at 25% -15%, rgba(42, 109, 181, 0.3) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 50% at 100% 110%, rgba(27, 70, 118, 0.3) 0%, transparent 60%),
+    linear-gradient(165deg, rgba(20, 58, 95, 0.32) 0%, rgba(14, 33, 56, 0.45) 55%, rgba(10, 25, 48, 0.55) 100%);
 }
 
 /* Respect reduced-motion: hide the video and fall back to the original
@@ -144,6 +152,10 @@ h3,
   font-weight: 700;
   letter-spacing: -0.01em;
   margin: 0;
+  /* Safety net for headings sitting directly on the (now lighter) video
+   * tint rather than inside a card's own dark backdrop — same soft dark
+   * halo already used on .xmb-tile-label. */
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
 }
 
 /* Apple-style "Large Title": solid, heavy, tight tracking — no gradient wash. */
@@ -158,6 +170,7 @@ h1.page-title {
   color: var(--color-text-muted);
   font-size: 0.95rem;
   margin: 0.3rem 0 0;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4);
 }
 
 .tabular {
@@ -248,7 +261,7 @@ a {
 .chart-tooltip {
   position: fixed;
   pointer-events: none;
-  background: var(--glass-highlight), color-mix(in srgb, white 10%, color-mix(in srgb, #0d1626 62%, transparent));
+  background: var(--glass-highlight), color-mix(in srgb, #0d1626 58%, transparent);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid transparent;
