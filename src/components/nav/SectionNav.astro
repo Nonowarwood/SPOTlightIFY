@@ -154,8 +154,6 @@ const clientData = links.map((l) => ({
 
 <nav class="xmb" id="xmb" data-current-index={currentIndex} aria-hidden="true">
   <div class="xmb-bg" aria-hidden="true"></div>
-  <div class="xmb-ribbon" aria-hidden="true"></div>
-  <div class="xmb-sweep" aria-hidden="true"></div>
 
   <header class="xmb-top">
     <span class="xmb-brand">
@@ -533,9 +531,16 @@ const clientData = links.map((l) => ({
   }
 
   body.xmb-open #app-content {
+    /* Was opacity: 0.8 — invisible before the nav had its own opaque
+     * background, but now that .xmb-bg is a translucent tint (to let the
+     * page's video backdrop show through), this receded dashboard content
+     * blended into that same translucency and dominated it (80% blurred
+     * dashboard vs. 20% video), reading as smudged ghost shapes rather than
+     * the intended video. Fully hidden now — the nav shows the video, not
+     * a blurred peek of the dashboard underneath. */
     transform: scale(0.93);
     filter: blur(16px) brightness(0.6);
-    opacity: 0.8;
+    opacity: 0;
     pointer-events: none;
   }
 
@@ -633,41 +638,6 @@ const clientData = links.map((l) => ({
       radial-gradient(ellipse 120% 90% at 20% -10%, rgba(42, 109, 181, 0.35) 0%, transparent 55%),
       radial-gradient(ellipse 90% 70% at 85% 105%, rgba(18, 58, 106, 0.35) 0%, transparent 60%),
       linear-gradient(160deg, rgba(13, 44, 82, 0.55) 0%, rgba(10, 33, 64, 0.75) 45%, rgba(7, 21, 40, 0.92) 100%);
-  }
-
-  .xmb-ribbon {
-    position: absolute;
-    inset: -20%;
-    z-index: -2;
-    background: linear-gradient(
-      115deg,
-      transparent 38%,
-      rgba(255, 255, 255, 0.055) 46%,
-      rgba(160, 210, 255, 0.11) 50%,
-      rgba(255, 255, 255, 0.055) 54%,
-      transparent 62%
-    );
-    animation: xmb-ribbon-drift 26s ease-in-out infinite alternate;
-  }
-
-  @keyframes xmb-ribbon-drift {
-    from { transform: translateX(-6%) translateY(-2%) rotate(-1.5deg); }
-    to { transform: translateX(6%) translateY(2%) rotate(1.5deg); }
-  }
-
-  .xmb-sweep {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: linear-gradient(100deg, transparent 44%, rgba(255, 255, 255, 0.05) 50%, transparent 56%);
-    background-size: 300% 100%;
-    animation: xmb-sweep-move 14s ease-in-out infinite;
-  }
-
-  @keyframes xmb-sweep-move {
-    0%, 55% { background-position: 120% 0; }
-    85%, 100% { background-position: -60% 0; }
   }
 
   /* --- Top bar ------------------------------------------------------------ */
@@ -978,8 +948,6 @@ const clientData = links.map((l) => ({
         linear-gradient(160deg, #0d2c52 0%, #0a2140 45%, #071528 100%);
     }
 
-    .xmb-ribbon,
-    .xmb-sweep,
     .xmb-tile.is-focused,
     .xmb.is-open .xmb-slot,
     .xmb-tile.is-launch-tile {
