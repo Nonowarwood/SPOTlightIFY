@@ -491,13 +491,15 @@ const clientData = links.map((l) => ({
   }
 
   .menu-btn {
+    position: relative;
+    overflow: hidden;
     display: flex;
     align-items: center;
     gap: 0.45rem;
-    background: var(--glass-bg);
+    background: var(--glass-highlight), var(--glass-bg);
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid var(--glass-border);
+    border: 1px solid transparent;
     border-radius: 999px;
     color: var(--color-text);
     font-family: var(--font-body);
@@ -505,12 +507,28 @@ const clientData = links.map((l) => ({
     font-weight: 600;
     padding: 0.45rem 0.95rem;
     cursor: pointer;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1px 0 var(--glass-rim-bottom), var(--glass-edge);
+    transition: box-shadow 0.2s ease;
+  }
+
+  /* Same hover-triggered specular sweep as the gate's submit button. */
+  .menu-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.3) 48%, rgba(255, 255, 255, 0.3) 52%, transparent 70%);
+    background-size: 250% 100%;
+    background-position: 150% 0;
+    transition: background-position 0.6s ease;
+    pointer-events: none;
   }
 
   .menu-btn:hover {
-    border-color: color-mix(in srgb, var(--color-accent-glow) 55%, var(--color-border));
-    box-shadow: 0 0 16px color-mix(in srgb, var(--color-accent-glow) 25%, transparent);
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 var(--glass-rim-bottom), 0 0 0 1px rgba(255, 255, 255, 0.4), 0 0 16px color-mix(in srgb, var(--color-accent-glow) 25%, transparent);
+  }
+
+  .menu-btn:hover::after {
+    background-position: -50% 0;
   }
 
   .menu-btn-icon {
@@ -714,11 +732,11 @@ const clientData = links.map((l) => ({
     width: 58px;
     height: 58px;
     border-radius: 16px;
-    background: rgba(255, 255, 255, 0.13);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: var(--glass-highlight), rgba(255, 255, 255, 0.13);
+    backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturate));
     color: rgba(255, 255, 255, 0.8);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1.5px 0 var(--glass-rim-top), inset 0 -1px 0 var(--glass-rim-bottom), var(--glass-edge);
     transition:
       transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
       background-color 0.3s ease,
@@ -733,8 +751,9 @@ const clientData = links.map((l) => ({
   }
 
   .xmb-tile:hover {
-    background: rgba(255, 255, 255, 0.22);
+    background: var(--glass-highlight), rgba(255, 255, 255, 0.22);
     color: white;
+    box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 var(--glass-rim-bottom), 0 0 0 1px rgba(255, 255, 255, 0.4);
   }
 
   .xmb-tile.is-focused {
@@ -839,11 +858,16 @@ const clientData = links.map((l) => ({
     width: 3.1rem;
     height: 3.1rem;
     border-radius: 999px;
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08));
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.45);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), 0 0 22px rgba(140, 200, 255, 0.35);
+    background: var(--glass-highlight), linear-gradient(160deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08));
+    backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturate));
+    border: 1px solid transparent;
+    box-shadow:
+      inset 0 1.5px 0 var(--glass-rim-top),
+      inset 0 -1px 0 var(--glass-rim-bottom),
+      var(--glass-edge),
+      0 4px 16px rgba(0, 0, 0, 0.3),
+      0 0 22px rgba(140, 200, 255, 0.35);
     color: white;
   }
 
