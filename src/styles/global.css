@@ -49,6 +49,16 @@
   --radius-card: 24px;
   --radius-bar: 999px;
 
+  /* macOS-style glassmorphism, shared by every panel surface (cards,
+   * tooltip, nav buttons, gate) — one formula site-wide, not a per-
+   * component variant. Blur/saturate values match the one glass surface
+   * that already worked correctly (SectionNav.astro's .site-bar.is-scrolled). */
+  --glass-blur: 20px;
+  --glass-saturate: 1.4;
+  --glass-bg: color-mix(in srgb, var(--color-card) 62%, transparent);
+  --glass-bg-hover: color-mix(in srgb, var(--color-card) 72%, transparent);
+  --glass-border: rgba(255, 255, 255, 0.14);
+
   color-scheme: dark;
 }
 
@@ -143,18 +153,21 @@ a {
   color: inherit;
 }
 
-/* Solid lifted card on the near-black page, dashboard-reference style. */
+/* Frosted glass card over the video backdrop, macOS Control Center style. */
 .card {
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   padding: 1.4rem 1.5rem;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-  transition: border-color 0.25s ease;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.25s ease, background-color 0.25s ease;
 }
 
 .card:hover {
-  border-color: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--glass-bg-hover);
 }
 
 /* Full-bleed layout: span the viewport (with sane bounds on ultra-wide
@@ -210,8 +223,10 @@ a {
 .chart-tooltip {
   position: fixed;
   pointer-events: none;
-  background: #0d1626;
-  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, #0d1626 75%, transparent);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid var(--glass-border);
   border-radius: 12px;
   padding: 0.5rem 0.75rem;
   font-size: 0.8rem;
@@ -267,4 +282,20 @@ a {
 .empty-state {
   color: var(--color-text-faint);
   font-size: 0.85rem;
+}
+
+/* Respect reduced-transparency: glass surfaces fall back to solid, no blur.
+ * Placed last on purpose — same specificity as .card/.chart-tooltip's own
+ * rules above, so source order is what makes this override win. */
+@media (prefers-reduced-transparency: reduce) {
+  .card,
+  .chart-tooltip {
+    background: var(--color-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .chart-tooltip {
+    background: #0d1626;
+  }
 }

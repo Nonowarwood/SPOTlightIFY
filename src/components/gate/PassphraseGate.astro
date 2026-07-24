@@ -79,20 +79,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--color-page);
+    /* Translucent + blurred scrim over the video, not a flat cache — same
+     * conversion as SectionNav.astro's .xmb-bg (see its comment for why a
+     * fully opaque background here would defeat .gate-card's own blur:
+     * backdrop-filter has nothing translucent behind it to blur otherwise). */
+    background: color-mix(in srgb, var(--color-page) 72%, transparent);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
   }
 
   .gate-card {
     max-width: 360px;
     width: 90%;
     text-align: center;
-    background: var(--color-card);
-    border: 1px solid var(--color-border);
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
     border-radius: var(--radius-card);
     padding: 2.5rem 2rem;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 40px color-mix(in srgb, var(--color-accent-glow) 12%, transparent);
+    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4), 0 0 40px color-mix(in srgb, var(--color-accent-glow) 12%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
   .gate-eyebrow {
@@ -172,5 +178,18 @@
     margin-top: 1.25rem;
     font-size: 0.8rem;
     color: var(--color-text-faint);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .gate-overlay {
+      background: var(--color-page);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .gate-card {
+      background: var(--color-card);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
 </style>
