@@ -6,6 +6,7 @@ export function animateBigNumber(
   formatter: (n: number) => string,
   durationMs = 900,
 ): void {
+  el.classList.remove("is-loading");
   const start = performance.now();
   const from = 0;
 

@@ -5,7 +5,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <BaseLayout title="Overview">
   <section id="section-hero" class="hero">
     <p class="section-title">Temps d'écoute total</p>
-    <p id="hero-number" class="hero-number tabular">—</p>
+    <p id="hero-number" class="hero-number tabular is-loading">—</p>
     <p id="hero-sub" class="hero-sub"></p>
     <p id="coverage-note" class="coverage-note" hidden></p>
   </section>
@@ -55,11 +55,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div class="ov-mini-row">
         <div class="card ov-mini">
           <p class="section-title">Titres</p>
-          <p id="stat-tracks" class="stat-value tabular">—</p>
+          <p id="stat-tracks" class="stat-value tabular is-loading">—</p>
         </div>
         <div class="card ov-mini">
           <p class="section-title">Artistes</p>
-          <p id="stat-artists" class="stat-value tabular">—</p>
+          <p id="stat-artists" class="stat-value tabular is-loading">—</p>
         </div>
       </div>
 
@@ -69,7 +69,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       </div>
 
       <div class="ov-gradient-card">
-        <p id="gc-number" class="ov-gc-number tabular">—</p>
+        <p id="gc-number" class="ov-gc-number tabular is-loading">—</p>
         <p class="ov-gc-label">écoutes enregistrées</p>
       </div>
     </aside>
@@ -317,8 +317,25 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       inset 0 1.5px 0 var(--glass-rim-top),
       inset 0 -1px 0 var(--glass-rim-bottom),
       var(--glass-edge);
-    transition: --glass-mx 0.35s ease, --glass-my 0.35s ease;
+    transition: --glass-mx 0.35s ease, --glass-my 0.35s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    animation: card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+
+  .ov-track-hero:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+      inset 0 -1px 0 var(--glass-rim-bottom),
+      0 0 0 1px rgba(255, 255, 255, 0.3),
+      0 14px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .ov-track-heroes > :nth-child(1) { animation-delay: 0.02s; }
+  .ov-track-heroes > :nth-child(2) { animation-delay: 0.06s; }
+  .ov-track-heroes > :nth-child(3) { animation-delay: 0.1s; }
+  .ov-track-heroes > :nth-child(4) { animation-delay: 0.14s; }
+  .ov-track-heroes > :nth-child(5) { animation-delay: 0.18s; }
+  .ov-track-heroes > :nth-child(n + 6) { animation-delay: 0.22s; }
 
   .ov-track-hero-art {
     width: 3.4rem;
@@ -382,7 +399,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     flex-direction: column;
     gap: 0.45rem;
     min-width: 0;
+    animation: card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
+
+  .ov-album-grid > :nth-child(1) { animation-delay: 0.02s; }
+  .ov-album-grid > :nth-child(2) { animation-delay: 0.05s; }
+  .ov-album-grid > :nth-child(3) { animation-delay: 0.08s; }
+  .ov-album-grid > :nth-child(4) { animation-delay: 0.11s; }
+  .ov-album-grid > :nth-child(5) { animation-delay: 0.14s; }
+  .ov-album-grid > :nth-child(6) { animation-delay: 0.17s; }
+  .ov-album-grid > :nth-child(7) { animation-delay: 0.2s; }
+  .ov-album-grid > :nth-child(n + 8) { animation-delay: 0.23s; }
 
   .ov-album-art {
     width: 100%;
@@ -392,11 +419,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     display: block;
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid var(--color-border);
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
   }
 
   .ov-album:hover .ov-album-art {
     transform: scale(1.04);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
   }
 
   .ov-album-art--fallback {
@@ -438,8 +466,26 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     display: flex;
     align-items: center;
     gap: 0.8rem;
-    padding: 0.55rem 0;
+    padding: 0.55rem 0.5rem;
+    margin: 0 -0.5rem;
+    border-radius: 12px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background-color 0.2s ease;
+    animation: card-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .ov-artist-rail > :nth-child(1) { animation-delay: 0.02s; }
+  .ov-artist-rail > :nth-child(2) { animation-delay: 0.05s; }
+  .ov-artist-rail > :nth-child(3) { animation-delay: 0.08s; }
+  .ov-artist-rail > :nth-child(4) { animation-delay: 0.11s; }
+  .ov-artist-rail > :nth-child(n + 5) { animation-delay: 0.14s; }
+
+  .ov-artist:hover {
+    background: rgba(255, 255, 255, 0.045);
+  }
+
+  .ov-artist:hover .ov-artist-pic {
+    transform: scale(1.06);
   }
 
   .ov-artist:last-child {
@@ -454,6 +500,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     flex-shrink: 0;
     display: block;
     background: rgba(255, 255, 255, 0.06);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .ov-artist-pic--fallback {
@@ -594,6 +641,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     color: var(--color-text);
     font-weight: 600;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ov-track-hero,
+    .ov-album,
+    .ov-artist {
+      animation: none;
+    }
   }
 </style>
 
@@ -745,8 +800,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       subEl.classList.add(delta >= 0 ? "is-up" : "is-down");
     }
 
-    el("stat-tracks").textContent = formatNumber(data.uniqueTracks);
-    el("stat-artists").textContent = formatNumber(data.uniqueArtists);
+    animateBigNumber(el("stat-tracks"), data.uniqueTracks, (v) => formatNumber(v));
+    animateBigNumber(el("stat-artists"), data.uniqueArtists, (v) => formatNumber(v));
 
     // "30 derniers jours" is only honest once the tracker has actually been
     // running that long — otherwise it silently means "since tracking started"

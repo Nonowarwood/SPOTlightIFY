@@ -1,4 +1,6 @@
 import { select } from "d3-selection";
+import "d3-transition"; // side-effect import: extends Selection.prototype with .transition()
+import { easeCubicOut } from "d3-ease";
 import { sequentialColor } from "../../lib/theme.ts";
 import { responsiveSvg, showTooltip, hideTooltip, renderEmptyState } from "./chart-utils.ts";
 
@@ -15,6 +17,8 @@ export function renderHourDayHeatmap(container: HTMLElement, matrix: number[][])
   const max = Math.max(...matrix.flat(), 1);
   const labelWidth = 34;
   const height = 7 * 20 + 20;
+
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   responsiveSvg(container, height, (svgEl, width) => {
     const cellWidth = (width - labelWidth) / 24;
@@ -43,6 +47,17 @@ export function renderHourDayHeatmap(container: HTMLElement, matrix: number[][])
           .attr("rx", 3)
           .attr("fill", minutes > 0 ? sequentialColor(minutes / max) : "var(--color-border)")
           .style("cursor", minutes > 0 ? "pointer" : "default");
+
+        // Left-to-right wave, same idea as calendarHeatmap's.
+        if (!reduceMotion) {
+          rect
+            .attr("opacity", 0)
+            .transition()
+            .delay(hour * 14)
+            .duration(300)
+            .ease(easeCubicOut)
+            .attr("opacity", 1);
+        }
 
         rect.on("mousemove", (event: MouseEvent) => {
           showTooltip(

@@ -200,6 +200,26 @@ a {
   color: inherit;
 }
 
+/* Loading-state pulse for the em-dash placeholders big stat numbers show
+ * before their fetch resolves — a bounded, functional loading indicator
+ * (removed the instant real data lands, typically well under a second),
+ * not decorative ambient motion. */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.75; }
+}
+
+.is-loading {
+  animation: skeleton-pulse 1.3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-loading {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 /* Liquid Glass card over the video backdrop — see the --glass-* tokens'
  * comment for the three-part recipe (blur+saturate, highlight layer, rim
  * shadow) this and every other glass surface in the site follows. */
@@ -215,7 +235,8 @@ a {
     inset 0 -1px 0 var(--glass-rim-bottom),
     var(--glass-edge),
     0 24px 60px rgba(0, 0, 0, 0.55);
-  transition: background-color 0.25s ease, box-shadow 0.25s ease, --glass-mx 0.35s ease, --glass-my 0.35s ease;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), --glass-mx 0.35s ease, --glass-my 0.35s ease;
+  animation: card-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .card:hover {
@@ -225,6 +246,43 @@ a {
     0 0 0 1px rgba(255, 255, 255, 0.4),
     0 28px 68px rgba(0, 0, 0, 0.6);
   background: var(--glass-highlight), var(--glass-bg-hover);
+  transform: translateY(-2px);
+}
+
+/* Dashboard "boot up" entrance: every card fades/slides in, staggered by
+ * position within its own parent — two independent cascades down e.g. the
+ * main column and the side rail on Overview. Plays automatically the
+ * moment a card enters the DOM (initial paint, or later — e.g. the
+ * "Aperçu longue durée" section un-hiding, or a filter re-rendering a
+ * list), no JS wiring needed. Purely an entrance, never loops. */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.card:nth-of-type(1) { animation-delay: 0.05s; }
+.card:nth-of-type(2) { animation-delay: 0.11s; }
+.card:nth-of-type(3) { animation-delay: 0.17s; }
+.card:nth-of-type(4) { animation-delay: 0.23s; }
+.card:nth-of-type(5) { animation-delay: 0.29s; }
+.card:nth-of-type(6) { animation-delay: 0.35s; }
+.card:nth-of-type(n + 7) { animation-delay: 0.4s; }
+
+/* Placed here (after .card's own animation rule, not in the earlier
+ * reduced-motion block near the top of the file) on purpose — same
+ * cascade tie-break lesson as the reduced-transparency block below:
+ * equal specificity means source order decides, so the override has to
+ * come after what it's overriding. */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
 }
 
 /* Full-bleed layout: span the viewport (with sane bounds on ultra-wide

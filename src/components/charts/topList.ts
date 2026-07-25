@@ -37,6 +37,7 @@ export function renderTopList(
   items.forEach((item, i) => {
     const li = document.createElement("li");
     li.className = "top-list-row";
+    li.style.animationDelay = `${Math.min(i * 0.03, 0.3)}s`;
 
     const rank = document.createElement("span");
     rank.className = "top-list-rank tabular";
@@ -108,6 +109,10 @@ function injectStylesOnce(): void {
   const style = document.createElement("style");
   style.textContent = `
     .top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+    @keyframes top-list-row-in {
+      from { opacity: 0; transform: translateX(-8px); }
+      to { opacity: 1; transform: none; }
+    }
     .top-list-row {
       display: grid;
       grid-template-columns: 1.4rem 2.75rem minmax(0, 1fr) auto;
@@ -116,6 +121,7 @@ function injectStylesOnce(): void {
       padding: 0.7rem 0.15rem;
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
       transition: background-color 0.2s ease;
+      animation: top-list-row-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .top-list-row:last-child { border-bottom: none; }
     .top-list-row:hover { background: rgba(255, 255, 255, 0.035); }
@@ -127,7 +133,9 @@ function injectStylesOnce(): void {
       background: rgba(255, 255, 255, 0.07);
       color: var(--color-text-muted);
       border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    .top-list-row:hover .top-list-thumb { transform: scale(1.06); }
     .top-list-thumb--square { border-radius: 10px; }
     .top-list-thumb--circle { border-radius: 999px; }
     .top-list-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -144,6 +152,9 @@ function injectStylesOnce(): void {
       transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     }
     .top-list-value { font-size: 0.82rem; color: var(--color-text-muted); padding-left: 0.5rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .top-list-row { animation: none; }
+    }
   `;
   document.head.appendChild(style);
 }

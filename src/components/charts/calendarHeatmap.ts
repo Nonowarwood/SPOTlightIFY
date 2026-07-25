@@ -1,5 +1,7 @@
 import { select } from "d3-selection";
 import { timeDay, timeWeek } from "d3-time";
+import "d3-transition"; // side-effect import: extends Selection.prototype with .transition()
+import { easeCubicOut } from "d3-ease";
 import { sequentialColor } from "../../lib/theme.ts";
 import { showTooltip, hideTooltip, renderEmptyState } from "./chart-utils.ts";
 
@@ -40,6 +42,8 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
   svgEl.setAttribute("viewBox", `0 0 ${width} ${height}`);
   container.appendChild(svgEl);
 
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   {
     const svg = select(svgEl);
     const g = svg.append("g").attr("transform", `translate(0, ${MONTH_LABEL_HEIGHT})`);
@@ -72,6 +76,18 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
         .attr("rx", 3)
         .attr("fill", minutes > 0 ? sequentialColor(minutes / maxMinutes) : "var(--color-border)")
         .style("cursor", minutes > 0 ? "pointer" : "default");
+
+      // Left-to-right wave as the calendar draws in — capped so a full
+      // year's worth of weeks still finishes sweeping in under a second.
+      if (!reduceMotion) {
+        rect
+          .attr("opacity", 0)
+          .transition()
+          .delay(Math.min(weekIndex * 12, 700))
+          .duration(350)
+          .ease(easeCubicOut)
+          .attr("opacity", 1);
+      }
 
       rect.on("mousemove", (event: MouseEvent) => {
         showTooltip(
