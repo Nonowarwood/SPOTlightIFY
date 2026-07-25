@@ -339,6 +339,20 @@ const clientData = links.map((l) => ({
     nav.classList.add("is-open");
     nav.setAttribute("aria-hidden", "false");
     setFocus(focusIndex, { animate: false });
+
+    // A finished .content-enter animation holds its final keyframe values
+    // (opacity: 1, no blur/scale) via fill-mode "both" forever — that hold
+    // outranks body.xmb-open #app-content's opacity: 0 rule below in the
+    // cascade, since an animation's filling state overrides normal author
+    // rules for the properties it touches. Without removing the class here,
+    // reopening the nav on a page you'd already launched into (M key, or
+    // the Menu button) left the real dashboard content sitting fully
+    // visible right through the translucent nav — this is the "previous
+    // screen" bleed-through bug. Dropping the class lets the opacity rule
+    // apply again; it gets added back (and replays its entrance) next time
+    // playContentEntrance() runs.
+    const content = document.getElementById("app-content");
+    content?.classList.remove("content-enter");
   }
 
   function closeNav() {
