@@ -67,25 +67,36 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
           .text(day.toLocaleDateString("fr-FR", { month: "short" }));
       }
 
+      const cellX = weekIndex * (CELL + GAP);
+      const cellY = dayIndex * (CELL + GAP);
       const rect = g
         .append("rect")
-        .attr("x", weekIndex * (CELL + GAP))
-        .attr("y", dayIndex * (CELL + GAP))
+        .attr("x", cellX)
+        .attr("y", cellY)
         .attr("width", CELL)
         .attr("height", CELL)
         .attr("rx", 3)
         .attr("fill", minutes > 0 ? sequentialColor(minutes / maxMinutes) : "var(--color-border)")
         .style("cursor", minutes > 0 ? "pointer" : "default");
 
-      // Left-to-right wave as the calendar draws in — capped so a full
-      // year's worth of weeks still finishes sweeping in under a second.
+      // Left-to-right wave as the calendar draws in, each cell popping in
+      // from its center — capped so a full year's worth of weeks still
+      // finishes sweeping in well under a second.
       if (!reduceMotion) {
         rect
+          .attr("x", cellX + CELL / 2)
+          .attr("y", cellY + CELL / 2)
+          .attr("width", 0)
+          .attr("height", 0)
           .attr("opacity", 0)
           .transition()
-          .delay(Math.min(weekIndex * 12, 700))
-          .duration(350)
+          .delay(Math.min(weekIndex * 16, 800))
+          .duration(420)
           .ease(easeCubicOut)
+          .attr("x", cellX)
+          .attr("y", cellY)
+          .attr("width", CELL)
+          .attr("height", CELL)
           .attr("opacity", 1);
       }
 

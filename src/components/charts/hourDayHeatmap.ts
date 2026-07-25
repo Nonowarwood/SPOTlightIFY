@@ -38,24 +38,37 @@ export function renderHourDayHeatmap(container: HTMLElement, matrix: number[][])
 
       for (let hour = 0; hour < 24; hour++) {
         const minutes = matrix[dayIdx]?.[hour] ?? 0;
+        const cellX = hour * cellWidth;
+        const cellY = dayIdx * cellHeight;
+        const w = cellWidth - 2;
+        const h = cellHeight - 2;
         const rect = g
           .append("rect")
-          .attr("x", hour * cellWidth)
-          .attr("y", dayIdx * cellHeight)
-          .attr("width", cellWidth - 2)
-          .attr("height", cellHeight - 2)
+          .attr("x", cellX)
+          .attr("y", cellY)
+          .attr("width", w)
+          .attr("height", h)
           .attr("rx", 3)
           .attr("fill", minutes > 0 ? sequentialColor(minutes / max) : "var(--color-border)")
           .style("cursor", minutes > 0 ? "pointer" : "default");
 
-        // Left-to-right wave, same idea as calendarHeatmap's.
+        // Left-to-right wave, each cell popping in from its center — same
+        // idea as calendarHeatmap's.
         if (!reduceMotion) {
           rect
+            .attr("x", cellX + w / 2)
+            .attr("y", cellY + h / 2)
+            .attr("width", 0)
+            .attr("height", 0)
             .attr("opacity", 0)
             .transition()
-            .delay(hour * 14)
-            .duration(300)
+            .delay(hour * 18)
+            .duration(380)
             .ease(easeCubicOut)
+            .attr("x", cellX)
+            .attr("y", cellY)
+            .attr("width", w)
+            .attr("height", h)
             .attr("opacity", 1);
         }
 

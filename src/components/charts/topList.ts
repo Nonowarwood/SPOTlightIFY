@@ -37,7 +37,7 @@ export function renderTopList(
   items.forEach((item, i) => {
     const li = document.createElement("li");
     li.className = "top-list-row";
-    li.style.animationDelay = `${Math.min(i * 0.03, 0.3)}s`;
+    li.style.animationDelay = `${Math.min(i * 0.045, 0.45)}s`;
 
     const rank = document.createElement("span");
     rank.className = "top-list-rank tabular";
@@ -110,7 +110,7 @@ function injectStylesOnce(): void {
   style.textContent = `
     .top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
     @keyframes top-list-row-in {
-      from { opacity: 0; transform: translateX(-8px); }
+      from { opacity: 0; transform: translateX(-22px); }
       to { opacity: 1; transform: none; }
     }
     .top-list-row {
@@ -121,7 +121,7 @@ function injectStylesOnce(): void {
       padding: 0.7rem 0.15rem;
       border-bottom: 1px solid rgba(255, 255, 255, 0.07);
       transition: background-color 0.2s ease;
-      animation: top-list-row-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: top-list-row-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .top-list-row:last-child { border-bottom: none; }
     .top-list-row:hover { background: rgba(255, 255, 255, 0.035); }

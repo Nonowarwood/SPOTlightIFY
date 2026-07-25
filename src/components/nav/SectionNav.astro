@@ -557,6 +557,15 @@ const clientData = links.map((l) => ({
 
   /* --- Content recede/entrance ------------------------------------------- */
   #app-content {
+    /* Hidden by default — not just once body.xmb-open is added. Before this,
+     * a fresh page load painted the full, real dashboard content for one
+     * frame (body has no class yet server-side), then JS added xmb-open and
+     * the 0.55s transition below faded it back out — a visible flash of the
+     * "previous"/full content before the launcher took over, worse the
+     * deeper a deep-link scrolled (e.g. arriving at a heatmap mid-page).
+     * Starting hidden means the only way content ever becomes visible is
+     * the explicit .content-enter reveal below. */
+    opacity: 0;
     transition:
       transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
       filter 0.55s ease,
