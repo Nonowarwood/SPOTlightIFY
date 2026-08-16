@@ -13,6 +13,7 @@
 import { mkdir, writeFile, stat } from "node:fs/promises";
 import { parseRawData } from "./parse-raw.ts";
 import { buildOverview } from "./overview.ts";
+import { buildArtists } from "./artists.ts";
 import { buildTrends } from "./trends.ts";
 import { buildHeatmap } from "./heatmap.ts";
 import { buildGenres } from "./genres.ts";
@@ -51,15 +52,17 @@ async function main() {
   console.log(`Loaded ${plays.length} deduplicated plays.`);
 
   const overview = buildOverview(plays, { artistImageCache, albumImageCache });
+  const artists = buildArtists(plays, artistImageCache);
   const trends = buildTrends(plays);
   const heatmap = buildHeatmap(plays);
   const genres = buildGenres(plays, genreCache);
   const sound = await buildSound(dataRoot, plays);
   const records = buildRecords(plays, albumImageCache);
   const recentPlays = buildRecentPlays(plays, albumImageCache);
-  const catalogDetails = buildCatalogDetails(overview, records, recentPlays, albumDetailsCache, genreCache);
+  const catalogDetails = buildCatalogDetails(overview, artists, records, recentPlays, albumDetailsCache, genreCache);
 
   await writeJson(`${outDir}/overview.json`, overview);
+  await writeJson(`${outDir}/artists.json`, artists);
   await writeJson(`${outDir}/trends.json`, trends);
   await writeJson(`${outDir}/heatmap.json`, heatmap);
   await writeJson(`${outDir}/genres.json`, genres);

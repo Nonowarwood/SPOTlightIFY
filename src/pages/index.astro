@@ -694,11 +694,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     // once it covered three years. It now sits on the 30-day chart below,
     // which is the thing it actually measures.
     if (data.firstPlayDate) {
-      el("hero-sub").textContent = `Depuis le ${new Date(data.firstPlayDate).toLocaleDateString("fr-FR", {
+      const since = new Date(data.firstPlayDate).toLocaleDateString("fr-FR", {
         day: "numeric",
         month: "long",
         year: "numeric",
-      })} · ${formatNumber(data.totalListeningDays)} jours d'écoute`;
+      });
+      // The headline reads "64 j 7 h", which is hard to hold on to. The raw
+      // minute count is the number that actually lands.
+      const minutes = formatNumber(Math.round(data.totalMsAllTime / 60000));
+      el("hero-sub").textContent =
+        `Depuis le ${since} · ${formatNumber(data.totalListeningDays)} jours d'écoute · ${minutes} minutes`;
     }
 
     animateBigNumber(el("stat-tracks"), data.uniqueTracks, (v) => formatNumber(v));

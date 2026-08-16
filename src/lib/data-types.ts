@@ -64,6 +64,27 @@ export interface HeatmapData {
   weekStart: string;
 }
 
+export type ArtistWindowKey = "last30d" | "last365d" | "allTime";
+
+export interface ArtistRank {
+  name: string;
+  minutes: number;
+  /** Number of plays, shown alongside minutes — a short track played 200
+   *  times and a long one played 20 can total the same listening time. */
+  plays: number;
+  imageUrl: string | null;
+  spotifyUrl: string | null;
+  id: string | null;
+}
+
+/** Backs the Artistes page: a deeper ranking than the Overview's top-15 rail,
+ *  in its own file so the Overview doesn't pay for data it never shows. */
+export interface ArtistsData {
+  windows: Record<ArtistWindowKey, ArtistRank[]>;
+  /** Distinct artists across all history, for the page's subtitle. */
+  totalArtists: number;
+}
+
 export interface GenresData {
   topGenres: { name: string; minutes: number }[];
   byYear: Record<string, { name: string; minutes: number }[]>;

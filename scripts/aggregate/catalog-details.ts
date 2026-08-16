@@ -1,5 +1,6 @@
 import type { AlbumDetailsCache, ArtistGenreCache } from "./lib/types.ts";
 import type {
+  ArtistsData,
   CatalogDetailsData,
   OverviewData,
   RankedItem,
@@ -18,6 +19,7 @@ import type {
  */
 function collectReferencedIds(
   overview: OverviewData,
+  artists: ArtistsData,
   records: RecordsData,
   recentPlays: RecentPlaysData,
 ): { albumIds: Set<string>; artistIds: Set<string> } {
@@ -40,6 +42,15 @@ function collectReferencedIds(
     w.topAlbums.forEach(addAlbum);
   }
 
+  // The Artistes page ranks far deeper than the Overview rail, and its rows
+  // open the same detail sheet — without this their genres would come back
+  // empty past the top 15.
+  for (const window of Object.values(artists.windows)) {
+    for (const artist of window) {
+      if (artist.id) artistIds.add(artist.id);
+    }
+  }
+
   records.mostReplayed.forEach(addTrack);
 
   recentPlays.items.forEach((item) => {
@@ -51,12 +62,13 @@ function collectReferencedIds(
 
 export function buildCatalogDetails(
   overview: OverviewData,
+  artistsData: ArtistsData,
   records: RecordsData,
   recentPlays: RecentPlaysData,
   albumDetailsCache: AlbumDetailsCache,
   genreCache: ArtistGenreCache,
 ): CatalogDetailsData {
-  const { albumIds, artistIds } = collectReferencedIds(overview, records, recentPlays);
+  const { albumIds, artistIds } = collectReferencedIds(overview, artistsData, records, recentPlays);
 
   const albums: CatalogDetailsData["albums"] = {};
   for (const id of albumIds) {
