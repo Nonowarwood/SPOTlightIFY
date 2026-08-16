@@ -62,13 +62,26 @@ export interface HeatmapData {
 export interface GenresData {
   topGenres: { name: string; minutes: number }[];
   byYear: Record<string, { name: string; minutes: number }[]>;
+  /** Share of listening minutes whose artist has known genres, 0–1. The
+   *  Last.fm cache backfills over days, so the ranking speaks for only part
+   *  of the library and says so on the page. */
+  coverage: number;
 }
 
 export interface SoundData {
+  /** True only when the averages rest on enough of your listening to mean
+   *  something — see MIN_COVERAGE in scripts/aggregate/sound.ts. */
   available: boolean;
   avgEnergy?: number;
   avgValence?: number;
   avgDanceability?: number;
+  /** Share of plays the averages were computed from, 0–1. Always present, so
+   *  the page can explain *why* the mood analysis is unavailable rather than
+   *  just hiding it. */
+  coverage: number;
+  /** Distinct tracks with audio-features, and distinct tracks overall. */
+  tracksCovered: number;
+  tracksTotal: number;
 }
 
 export interface RecordsData {
@@ -81,23 +94,12 @@ export interface RecordsData {
   longestSessionMinutes: number;
 }
 
-/** Immediate approximate-history proxy sourced from Spotify's own /me/top/*
- *  rankings (short/medium/long_term), available right away — unlike the
- *  precise per-play stats above, which only cover history since the poller
- *  started until the full streaming-history export is imported. */
-export interface ApproxHistoryData {
-  fetchedAt: string;
-  mediumTerm: { topArtists: RankedItem[]; topTracks: RankedItem[] };
-  longTerm: { topArtists: RankedItem[]; topTracks: RankedItem[] };
-}
-
 export interface MetaData {
   generatedAt: string;
   recordCount: number;
   dateRangeStart: string | null;
   dateRangeEnd: string | null;
   soundAvailable: boolean;
-  approxHistoryAvailable: boolean;
 }
 
 /** Most-recent-first list of individual plays for the "Dernières écoutes"

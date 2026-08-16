@@ -9,18 +9,24 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   </header>
   <section class="stack">
     <div id="section-genres" class="card">
-      <p class="section-title">Genres les plus écoutés</p>
+      <div class="sound-card-head">
+        <p class="section-title">Genres les plus écoutés</p>
+        <span id="genre-coverage" class="sound-note" hidden></span>
+      </div>
       <div id="genre-list"></div>
     </div>
     <div id="section-ambiance">
       <div id="mood-card" class="card" hidden>
-        <p class="section-title">Ambiance moyenne</p>
-        <div id="mood-stats" class="grid-2"></div>
+        <div class="sound-card-head">
+          <p class="section-title">Ambiance moyenne</p>
+          <span id="mood-coverage" class="sound-note" hidden></span>
+        </div>
+        <div id="mood-stats" class="mood-grid"></div>
       </div>
-      <p id="mood-unavailable" class="empty-state" hidden>
-        L'analyse d'ambiance (énergie, valence, danceability) nécessite un accès étendu à l'API
-        Spotify que cette app n'a pas — seule l'analyse par genre est disponible.
-      </p>
+      <div id="mood-unavailable" class="card mood-unavailable" hidden>
+        <p class="section-title">Ambiance moyenne</p>
+        <p id="mood-unavailable-text" class="mood-unavailable-text"></p>
+      </div>
     </div>
   </section>
 </BaseLayout>
@@ -36,13 +42,46 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     letter-spacing: -0.02em;
     font-family: var(--font-display);
   }
+
+  /* Three stats, so a 2-column grid left a hole under the third. */
+  .mood-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 1.25rem;
+  }
+
+  .sound-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .sound-note {
+    font-size: 0.75rem;
+    color: var(--color-text-faint);
+  }
+
+  .mood-unavailable-text {
+    color: var(--color-text-muted);
+    font-size: 0.88rem;
+    line-height: 1.6;
+    max-width: 68ch;
+    margin: 0;
+  }
 </style>
 
 <script>
   import { onUnlock } from "../lib/gate.ts";
   import { renderTopList } from "../components/charts/topList.ts";
   import { formatNumber } from "../lib/theme.ts";
-  import type { GenresData, MetaData, SoundData } from "../lib/data-types.ts";
+  import type { GenresData, SoundData } from "../lib/data-types.ts";
+
+  /** 0.068 -> "7 %". Coverage is only ever context, never a headline. */
+  function asPercent(fraction: number): string {
+    return `${Math.round(fraction * 100)} %`;
+  }
 
   onUnlock(async () => {
     const genresRes = await fetch(`${import.meta.env.BASE_URL}data/genres.json`);
@@ -53,32 +92,50 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         genres.topGenres.map((g) => ({ label: g.name, value: g.minutes })),
         (n) => `${formatNumber(n)} min`,
       );
+
+      // Genres come from Last.fm and backfill over days, so the ranking can
+      // legitimately speak for a fraction of the library. Say which fraction
+      // instead of letting it pass as the whole picture.
+      if (genres.coverage < 0.9) {
+        const note = document.getElementById("genre-coverage")!;
+        note.hidden = false;
+        note.textContent = `Sur ${asPercent(genres.coverage)} de tes écoutes`;
+      }
     }
 
-    const metaRes = await fetch(`${import.meta.env.BASE_URL}data/meta.json`);
-    const meta = metaRes.ok ? ((await metaRes.json()) as MetaData) : null;
+    const soundRes = await fetch(`${import.meta.env.BASE_URL}data/sound.json`);
+    if (!soundRes.ok) return;
+    const sound = (await soundRes.json()) as SoundData;
 
-    if (meta?.soundAvailable) {
-      const soundRes = await fetch(`${import.meta.env.BASE_URL}data/sound.json`);
-      if (soundRes.ok) {
-        const sound = (await soundRes.json()) as SoundData;
-        const moodCard = document.getElementById("mood-card")!;
-        moodCard.hidden = false;
-        document.getElementById("mood-stats")!.innerHTML = [
-          ["Énergie", sound.avgEnergy],
-          ["Valence (positivité)", sound.avgValence],
-          ["Danceability", sound.avgDanceability],
-        ]
-          .map(
-            ([label, value]) =>
-              `<div><p class="section-title">${label}</p><p class="mood-stat-value tabular">${Math.round(
-                (value as number) * 100,
-              )}%</p></div>`,
-          )
-          .join("");
+    if (sound.available) {
+      document.getElementById("mood-card")!.hidden = false;
+      document.getElementById("mood-stats")!.innerHTML = [
+        ["Énergie", sound.avgEnergy],
+        ["Valence (positivité)", sound.avgValence],
+        ["Dansabilité", sound.avgDanceability],
+      ]
+        .map(
+          ([label, value]) =>
+            `<div><p class="section-title">${label}</p><p class="mood-stat-value tabular">${Math.round(
+              (value as number) * 100,
+            )}%</p></div>`,
+        )
+        .join("");
+
+      if (sound.coverage < 0.9) {
+        const note = document.getElementById("mood-coverage")!;
+        note.hidden = false;
+        note.textContent = `Sur ${asPercent(sound.coverage)} de tes écoutes`;
       }
     } else {
+      // Explain with the real numbers rather than a generic "not available" —
+      // the reason is a frozen cache, and the figures make that legible.
       document.getElementById("mood-unavailable")!.hidden = false;
+      document.getElementById("mood-unavailable-text")!.textContent =
+        `L'analyse d'ambiance (énergie, valence, dansabilité) demande un accès étendu à l'API ` +
+        `Spotify que cette app n'a pas. Seuls ${formatNumber(sound.tracksCovered)} titres sur ` +
+        `${formatNumber(sound.tracksTotal)} sont documentés — trop peu pour une moyenne qui ` +
+        `voudrait dire quelque chose. L'analyse par genre ci-dessus reste valable.`;
     }
   });
 </script>

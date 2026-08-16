@@ -26,6 +26,29 @@ export interface TrendLineOptions {
 
 let gradientSeq = 0;
 
+/**
+ * Date formats scale with the domain, because the same chart now serves both
+ * "the last 30 days" and "three years of history". A day+month label is right
+ * for the former and useless for the latter: d3 puts its ticks on year
+ * boundaries once the span is long enough, so every label came out as
+ * "1 janv." with no way to tell 2024 from 2026 apart.
+ */
+const LONG_SPAN_DAYS = 180;
+
+function isLongSpan(from: Date, to: Date): boolean {
+  return (to.getTime() - from.getTime()) / 86_400_000 > LONG_SPAN_DAYS;
+}
+
+function axisFormat(longSpan: boolean): Intl.DateTimeFormatOptions {
+  return longSpan ? { month: "short", year: "numeric" } : { month: "short", day: "numeric" };
+}
+
+function tooltipFormat(longSpan: boolean): Intl.DateTimeFormatOptions {
+  return longSpan
+    ? { day: "numeric", month: "long", year: "numeric" }
+    : { day: "numeric", month: "long" };
+}
+
 export function renderTrendLine(
   container: HTMLElement,
   series: TrendSeries[],
@@ -40,7 +63,18 @@ export function renderTrendLine(
   }
 
   responsiveSvg(container, height, (svgEl, width) => {
-    const margin = DEFAULT_MARGIN;
+    // Three years of monthly totals pushed the y labels to "5 000 min" and the
+    // x labels to "janv. 2026", both wider than the default gutters allowed —
+    // the leading digit was being clipped by the card edge. Widen for the
+    // longest label this chart will actually draw.
+    const widestYLabel = Math.max(
+      ...[max(allPoints, (d) => d.value) ?? 1, 0].map((v) => formatValue(v).length),
+    );
+    const margin = {
+      ...DEFAULT_MARGIN,
+      left: Math.max(DEFAULT_MARGIN.left, widestYLabel * 7 + 14),
+      right: Math.max(DEFAULT_MARGIN.right, 28),
+    };
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 
@@ -49,6 +83,7 @@ export function renderTrendLine(
 
     const [xMin, xMax] = extent(allPoints, (d) => d.date) as [Date, Date];
     const x = scaleTime().domain([xMin, xMax]).range([0, innerWidth]);
+    const longSpan = isLongSpan(xMin, xMax);
     const yMax = max(allPoints, (d) => d.value) ?? 1;
     const y = scaleLinear().domain([0, yMax * 1.1]).range([innerHeight, 0]).nice();
 
@@ -127,8 +162,15 @@ export function renderTrendLine(
       .join("text")
       .attr("x", (d) => x(d))
       .attr("y", 18)
-      .attr("text-anchor", "middle")
-      .text((d) => d.toLocaleDateString("fr-FR", { month: "short", day: "numeric" }));
+      // The end ticks sit on the plot edges, so a centred label there hangs
+      // half outside the card ("juil. 202"). Anchor them inward instead.
+      .attr("text-anchor", (d) => {
+        const px = x(d);
+        if (px < 24) return "start";
+        if (px > innerWidth - 24) return "end";
+        return "middle";
+      })
+      .text((d) => d.toLocaleDateString("fr-FR", axisFormat(longSpan)));
     xAxisG.append("line").attr("class", "domain").attr("x1", 0).attr("x2", innerWidth).attr("y1", 0).attr("y2", 0);
 
     const yAxisG = g.append("g").attr("class", "chart-axis");
@@ -177,7 +219,7 @@ export function renderTrendLine(
       showTooltip(
         mouseEvent.clientX,
         mouseEvent.clientY,
-        `<strong>${nearest.date.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}</strong><br/>${formatValue(nearest.value)}`,
+        `<strong>${nearest.date.toLocaleDateString("fr-FR", tooltipFormat(longSpan))}</strong><br/>${formatValue(nearest.value)}`,
       );
     });
     overlay.on("mouseleave", () => {

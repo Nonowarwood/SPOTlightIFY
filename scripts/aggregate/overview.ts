@@ -14,12 +14,20 @@ function topN(
   plays: RawPlay[],
   keyFn: (p: RawPlay) => string,
   toItem: (key: string, ms: number, sample: RawPlay) => RankedItem,
+  /** Whether a play carries the Spotify id this group needs for art + links. */
+  isIdentified?: (p: RawPlay) => boolean,
 ): RankedItem[] {
   const totals = new Map<string, { ms: number; sample: RawPlay }>();
   for (const p of plays) {
     const key = keyFn(p);
     const entry = totals.get(key) ?? { ms: 0, sample: p };
     entry.ms += effectiveMsPlayed(p);
+    // The sample supplies artwork and the Spotify link for the whole group, so
+    // an unidentified first play would blank both out even when a later play
+    // of the same album/artist knows the id. Historical imports start with
+    // null ids until the backfill reaches them, which made that the common
+    // case rather than the edge case.
+    if (isIdentified && !isIdentified(entry.sample) && isIdentified(p)) entry.sample = p;
     totals.set(key, entry);
   }
   return [...totals.entries()]
@@ -28,7 +36,44 @@ function topN(
     .map(([key, { ms, sample }]) => toItem(key, ms, sample));
 }
 
-function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches): OverviewWindow {
+/**
+ * Builds the album grouping key.
+ *
+ * Name + artist alone splits any album whose tracks aren't all credited to the
+ * album artist: a soundtrack came out as two entries, 571 min under its
+ * composer and 164 min under a featured artist, competing in the same ranking.
+ *
+ * Keying on album_id alone doesn't fix it either, because the historical
+ * import fills ids in gradually — mixing id-keyed and name-keyed groups while
+ * a backfill is in flight splits one album into *more* pieces, not fewer.
+ *
+ * So: resolve each album name to its id first, and only when that name maps to
+ * exactly one id across the whole library. Names with several ids (14 of 5 373
+ * here — genuine reissues, and distinct albums sharing a title) keep the old
+ * behavior rather than risk merging two different records.
+ */
+function buildAlbumKeyFn(plays: RawPlay[]): (p: RawPlay) => string {
+  const idsByName = new Map<string, Set<string>>();
+  for (const p of plays) {
+    if (!p.album_id) continue;
+    if (!idsByName.has(p.album_name)) idsByName.set(p.album_name, new Set());
+    idsByName.get(p.album_name)!.add(p.album_id);
+  }
+
+  const unambiguousId = new Map<string, string>();
+  for (const [name, ids] of idsByName) {
+    if (ids.size === 1) unambiguousId.set(name, [...ids][0]!);
+  }
+
+  return (p) => unambiguousId.get(p.album_name) ?? p.album_id ?? `${p.album_name}__${p.artist_name}`;
+}
+
+function windowFor(
+  plays: RawPlay[],
+  sinceMs: number | null,
+  images: ImageCaches,
+  albumKey: (p: RawPlay) => string,
+): OverviewWindow {
   const scoped = sinceMs === null ? plays : plays.filter((p) => Date.parse(p.played_at) >= sinceMs);
   const { artistImageCache, albumImageCache } = images;
   return {
@@ -42,6 +87,7 @@ function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches
         spotifyUrl: sample.artist_id ? artistUrl(sample.artist_id) : null,
         id: sample.artist_id,
       }),
+      (p) => p.artist_id !== null,
     ),
     topTracks: topN(
       scoped,
@@ -55,10 +101,11 @@ function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches
         id: sample.track_uri ? trackId(sample.track_uri) : null,
         albumId: sample.album_id,
       }),
+      (p) => p.album_id !== null,
     ),
     topAlbums: topN(
       scoped,
-      (p) => `${p.album_name}__${p.artist_name}`,
+      albumKey,
       (_key, ms, sample) => ({
         name: sample.album_name,
         sublabel: sample.artist_name,
@@ -67,6 +114,7 @@ function windowFor(plays: RawPlay[], sinceMs: number | null, images: ImageCaches
         spotifyUrl: sample.album_id ? albumUrl(sample.album_id) : null,
         id: sample.album_id,
       }),
+      (p) => p.album_id !== null,
     ),
   };
 }
@@ -87,7 +135,8 @@ export function buildOverview(plays: RawPlay[], images: ImageCaches): OverviewDa
 
   const uniqueTracks = new Set(plays.map((p) => p.track_uri)).size;
   const uniqueArtists = new Set(plays.map((p) => p.artist_name)).size;
-  const uniqueAlbums = new Set(plays.map((p) => `${p.album_name}__${p.artist_name}`)).size;
+  const albumKey = buildAlbumKeyFn(plays);
+  const uniqueAlbums = new Set(plays.map(albumKey)).size;
   const listeningDays = new Set(plays.map((p) => p.played_at.slice(0, 10))).size;
 
   const last7d = plays.filter((p) => Date.parse(p.played_at) >= now - 7 * day);
@@ -115,10 +164,10 @@ export function buildOverview(plays: RawPlay[], images: ImageCaches): OverviewDa
     firstPlayDate: plays[0]?.played_at ?? null,
     totalListeningDays: listeningDays,
     windows: {
-      last7d: windowFor(plays, now - 7 * day, images),
-      last30d: windowFor(plays, now - 30 * day, images),
-      last365d: windowFor(plays, now - 365 * day, images),
-      allTime: windowFor(plays, null, images),
+      last7d: windowFor(plays, now - 7 * day, images, albumKey),
+      last30d: windowFor(plays, now - 30 * day, images, albumKey),
+      last365d: windowFor(plays, now - 365 * day, images, albumKey),
+      allTime: windowFor(plays, null, images, albumKey),
     },
     deltas: {
       last7dVsPrevious7dPct: pctChange(sumMs(last7d), sumMs(prev7d)),

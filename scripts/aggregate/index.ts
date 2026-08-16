@@ -18,7 +18,6 @@ import { buildHeatmap } from "./heatmap.ts";
 import { buildGenres } from "./genres.ts";
 import { buildSound } from "./sound.ts";
 import { buildRecords } from "./records.ts";
-import { buildApproxHistory } from "./approx-history.ts";
 import { buildRecentPlays } from "./recent-plays.ts";
 import { buildCatalogDetails } from "./catalog-details.ts";
 import type { MetaData } from "../../src/lib/data-types.ts";
@@ -57,18 +56,18 @@ async function main() {
   const genres = buildGenres(plays, genreCache);
   const sound = await buildSound(dataRoot, plays);
   const records = buildRecords(plays, albumImageCache);
-  const approxHistory = await buildApproxHistory(dataRoot);
   const recentPlays = buildRecentPlays(plays, albumImageCache);
-  const catalogDetails = buildCatalogDetails(overview, records, approxHistory, recentPlays, albumDetailsCache, genreCache);
+  const catalogDetails = buildCatalogDetails(overview, records, recentPlays, albumDetailsCache, genreCache);
 
   await writeJson(`${outDir}/overview.json`, overview);
   await writeJson(`${outDir}/trends.json`, trends);
   await writeJson(`${outDir}/heatmap.json`, heatmap);
   await writeJson(`${outDir}/genres.json`, genres);
-  if (sound.available) await writeJson(`${outDir}/sound.json`, sound);
+  // Always written, even when unavailable: it carries the coverage figures the
+  // Sound page uses to explain *why* the mood analysis is missing.
+  await writeJson(`${outDir}/sound.json`, sound);
 
   await writeJson(`${outDir}/records.json`, records);
-  if (approxHistory) await writeJson(`${outDir}/approx-history.json`, approxHistory);
   await writeJson(`${outDir}/recent-plays.json`, recentPlays);
   await writeJson(`${outDir}/catalog-details.json`, catalogDetails);
 
@@ -78,14 +77,10 @@ async function main() {
     dateRangeStart: plays[0]?.played_at ?? null,
     dateRangeEnd: plays[plays.length - 1]?.played_at ?? null,
     soundAvailable: sound.available,
-    approxHistoryAvailable: approxHistory !== null,
   };
   await writeJson(`${outDir}/meta.json`, meta);
 
-  console.log(
-    `Wrote aggregates to ${outDir}/ (sound ${sound.available ? "available" : "unavailable"}, ` +
-      `approx-history ${approxHistory ? "available" : "unavailable"}).`,
-  );
+  console.log(`Wrote aggregates to ${outDir}/ (sound ${sound.available ? "available" : "unavailable"}).`);
 }
 
 main().catch((err) => {

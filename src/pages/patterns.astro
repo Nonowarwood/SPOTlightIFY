@@ -27,6 +27,27 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .scroll-x {
     overflow-x: auto;
   }
+
+  /* The calendar opens scrolled to the most recent week, so there is always
+     history off-screen to the left. Fading both edges is the only cue that
+     the card scrolls at all — without it the chart just looked cropped. */
+  .scroll-x.is-scrollable {
+    --edge: 28px;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--edge),
+      #000 calc(100% - var(--edge)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      #000 var(--edge),
+      #000 calc(100% - var(--edge)),
+      transparent 100%
+    );
+  }
 </style>
 
 <script>

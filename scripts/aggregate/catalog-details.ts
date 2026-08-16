@@ -1,6 +1,5 @@
 import type { AlbumDetailsCache, ArtistGenreCache } from "./lib/types.ts";
 import type {
-  ApproxHistoryData,
   CatalogDetailsData,
   OverviewData,
   RankedItem,
@@ -20,7 +19,6 @@ import type {
 function collectReferencedIds(
   overview: OverviewData,
   records: RecordsData,
-  approxHistory: ApproxHistoryData | null,
   recentPlays: RecentPlaysData,
 ): { albumIds: Set<string>; artistIds: Set<string> } {
   const albumIds = new Set<string>();
@@ -44,13 +42,6 @@ function collectReferencedIds(
 
   records.mostReplayed.forEach(addTrack);
 
-  if (approxHistory) {
-    for (const bucket of [approxHistory.mediumTerm, approxHistory.longTerm]) {
-      bucket.topArtists.forEach(addArtist);
-      // topTracks carry no albumId here (see approx-history.ts) — nothing to collect.
-    }
-  }
-
   recentPlays.items.forEach((item) => {
     if (item.albumId) albumIds.add(item.albumId);
   });
@@ -61,12 +52,11 @@ function collectReferencedIds(
 export function buildCatalogDetails(
   overview: OverviewData,
   records: RecordsData,
-  approxHistory: ApproxHistoryData | null,
   recentPlays: RecentPlaysData,
   albumDetailsCache: AlbumDetailsCache,
   genreCache: ArtistGenreCache,
 ): CatalogDetailsData {
-  const { albumIds, artistIds } = collectReferencedIds(overview, records, approxHistory, recentPlays);
+  const { albumIds, artistIds } = collectReferencedIds(overview, records, recentPlays);
 
   const albums: CatalogDetailsData["albums"] = {};
   for (const id of albumIds) {

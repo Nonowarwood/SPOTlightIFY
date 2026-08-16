@@ -13,6 +13,8 @@ export interface CalendarDay {
 const CELL = 11;
 const GAP = 3;
 const MONTH_LABEL_HEIGHT = 18;
+/** Horizontal room a month label needs before the next one may be drawn. */
+const MIN_LABEL_GAP = 30;
 
 export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[]): void {
   if (days.length === 0) {
@@ -49,6 +51,7 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
     const g = svg.append("g").attr("transform", `translate(0, ${MONTH_LABEL_HEIGHT})`);
 
     let lastMonth = -1;
+    let lastLabelX = -Infinity;
     for (const day of allDays) {
       const weekIndex = timeWeek.count(start, day);
       const dayIndex = day.getDay();
@@ -57,14 +60,30 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
 
       if (dayIndex === 0 && day.getMonth() !== lastMonth) {
         lastMonth = day.getMonth();
-        svg
-          .append("text")
-          .attr("class", "chart-axis")
-          .attr("x", weekIndex * (CELL + GAP))
-          .attr("y", MONTH_LABEL_HEIGHT - 6)
-          .attr("fill", "var(--color-text-faint)")
-          .attr("font-size", "9px")
-          .text(day.toLocaleDateString("fr-FR", { month: "short" }));
+        const labelX = weekIndex * (CELL + GAP);
+        // Once the calendar spans years, a bare "juil." repeats every 12
+        // months with nothing to tell the cycles apart — so January carries
+        // the year and acts as the anchor. MIN_LABEL_GAP drops labels that
+        // would collide (a 4-week month is only ~56px wide, which is how
+        // "juil." and "août" ended up overprinting each other).
+        const isYearAnchor = day.getMonth() === 0;
+        if (labelX - lastLabelX >= MIN_LABEL_GAP || isYearAnchor) {
+          lastLabelX = labelX;
+          svg
+            .append("text")
+            .attr("class", "chart-axis")
+            .attr("x", labelX)
+            .attr("y", MONTH_LABEL_HEIGHT - 6)
+            .attr("fill", isYearAnchor ? "var(--color-text-muted)" : "var(--color-text-faint)")
+            .attr("font-size", "9px")
+            .attr("font-weight", isYearAnchor ? "600" : null)
+            .text(
+              day.toLocaleDateString(
+                "fr-FR",
+                isYearAnchor ? { month: "short", year: "numeric" } : { month: "short" },
+              ),
+            );
+        }
       }
 
       const cellX = weekIndex * (CELL + GAP);
@@ -110,6 +129,30 @@ export function renderCalendarHeatmap(container: HTMLElement, days: CalendarDay[
       rect.on("mouseleave", () => hideTooltip());
     }
   }
+
+  // Three years of history is ~2250px wide inside a ~1300px card (and ~390px
+  // on a phone), so the default scroll position — the far left — showed the
+  // oldest weeks and hid everything recent. Open on the most recent instead,
+  // the way a contribution graph does. rAF because scrollWidth is only
+  // meaningful once the browser has laid the new SVG out.
+  const scroller = findScrollParent(container);
+  if (scroller) {
+    requestAnimationFrame(() => {
+      scroller.scrollLeft = scroller.scrollWidth;
+      scroller.classList.toggle("is-scrollable", scroller.scrollWidth > scroller.clientWidth + 1);
+    });
+  }
+}
+
+/** Nearest ancestor (or the container itself) that actually scrolls sideways. */
+function findScrollParent(el: HTMLElement): HTMLElement | null {
+  let node: HTMLElement | null = el;
+  while (node && node !== document.body) {
+    const overflowX = getComputedStyle(node).overflowX;
+    if (overflowX === "auto" || overflowX === "scroll") return node;
+    node = node.parentElement;
+  }
+  return null;
 }
 
 function toDateKey(d: Date): string {

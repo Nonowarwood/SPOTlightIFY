@@ -13,7 +13,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div id="trend-chart"></div>
     </div>
     <div id="section-monthly-minutes" class="card">
-      <p class="section-title">Minutes écoutées par mois</p>
+      <div class="trend-card-head">
+        <p class="section-title">Minutes écoutées par mois</p>
+        <span id="monthly-note" class="trend-note" hidden></span>
+      </div>
       <div id="monthly-chart"></div>
     </div>
   </section>
@@ -22,6 +25,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 <style>
   .page-header {
     padding: 2.5rem 0 1.75rem;
+  }
+
+  .trend-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .trend-note {
+    font-size: 0.75rem;
+    color: var(--color-text-faint);
   }
 </style>
 
@@ -43,12 +59,29 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       { area: true },
     );
 
+    // The month in progress is only partly elapsed, so plotting it beside full
+    // months drew a cliff every time — a half-finished August read as listening
+    // having collapsed. Drop it and say so, rather than imply a trend that is
+    // really just the calendar.
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const completeMonths = data.monthly.filter((p) => p.month < currentMonth);
+    const droppedCurrent = completeMonths.length < data.monthly.length;
+
+    if (droppedCurrent) {
+      const note = document.getElementById("monthly-note")!;
+      note.hidden = false;
+      note.textContent = "Mois en cours exclu (incomplet)";
+    }
+
     renderTrendLine(
       document.getElementById("monthly-chart")!,
       [
         {
           name: "Minutes / mois",
-          points: data.monthly.map((p) => ({ date: new Date(`${p.month}-01`), value: p.minutes })),
+          points: (droppedCurrent ? completeMonths : data.monthly).map((p) => ({
+            date: new Date(`${p.month}-01`),
+            value: p.minutes,
+          })),
         },
       ],
       (n) => `${formatNumber(n)} min`,

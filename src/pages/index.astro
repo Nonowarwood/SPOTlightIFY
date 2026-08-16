@@ -20,7 +20,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div class="card">
         <div class="ov-card-head">
           <p class="section-title">Activité</p>
-          <span id="chart-period" class="ov-period-label"></span>
+          <span class="ov-period-label">
+            <span id="chart-period"></span><span id="chart-delta" class="ov-period-delta"></span>
+          </span>
         </div>
         <div id="daily-chart"></div>
       </div>
@@ -75,44 +77,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     </aside>
   </div>
 
-  <section id="approx-history-section" class="stack approx-section" hidden>
-    <div class="approx-header">
-      <div class="approx-header-title">
-        <p class="section-title">Aperçu longue durée</p>
-        <button
-          type="button"
-          id="approx-toggle-btn"
-          class="approx-toggle-btn"
-          aria-expanded="false"
-          aria-controls="approx-body"
-        >
-          Afficher
-        </button>
-      </div>
-      <p class="approx-note">
-        Classement approximatif calculé par Spotify (pas nos stats précises minute par minute) —
-        en attendant l'import de ton historique complet.
-      </p>
-    </div>
-
-    <div id="approx-body" class="stack" hidden>
-      <div class="period-toggle" role="group" aria-label="Période">
-        <button type="button" class="period-btn is-active" data-period="mediumTerm">6 mois</button>
-        <button type="button" class="period-btn" data-period="longTerm">Longue durée</button>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <p class="section-title">Top artistes</p>
-          <div id="approx-artists"></div>
-        </div>
-        <div class="card">
-          <p class="section-title">Top titres</p>
-          <div id="approx-tracks"></div>
-        </div>
-      </div>
-    </div>
-  </section>
 </BaseLayout>
 
 <style is:global>
@@ -183,6 +147,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ov-period-label {
     font-size: 0.75rem;
     color: var(--color-text-faint);
+  }
+
+  .ov-period-delta:not(:empty) {
+    margin-left: 0.4rem;
+  }
+
+  .ov-period-delta.is-up {
+    color: var(--color-cat-5);
+  }
+
+  .ov-period-delta.is-down {
+    color: var(--color-cat-8);
   }
 
   /* --- Now playing card ----------------------------------------------------- */
@@ -563,86 +539,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     opacity: 0.75;
   }
 
-  /* --- Approx section (unchanged behavior) ----------------------------------- */
-  .approx-section {
-    margin-top: 1.25rem;
-  }
-
-  .approx-header {
-    margin-bottom: 0.5rem;
-  }
-
-  .approx-header-title {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-  }
-
-  .approx-header-title .section-title {
-    margin-bottom: 0;
-  }
-
-  .approx-note {
-    color: var(--color-text-faint);
-    font-size: 0.8rem;
-    margin: 0.35rem 0 0;
-    max-width: 52ch;
-    line-height: 1.5;
-  }
-
-  .approx-toggle-btn {
-    appearance: none;
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-text-muted);
-    font-family: inherit;
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 0.45rem 1rem;
-    border-radius: 10px;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
-  }
-
-  .approx-toggle-btn:hover {
-    color: var(--color-text);
-    border-color: rgba(255, 255, 255, 0.22);
-  }
-
-  .period-toggle {
-    display: inline-flex;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    padding: 2px;
-    flex-shrink: 0;
-  }
-
-  .period-btn {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--color-text-muted);
-    font-size: 0.82rem;
-    font-weight: 500;
-    font-family: var(--font-body);
-    padding: 0.4rem 1rem;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
-  }
-
-  .period-btn:hover {
-    color: var(--color-text);
-  }
-
-  .period-btn.is-active {
-    background: rgba(255, 255, 255, 0.22);
-    color: var(--color-text);
-    font-weight: 600;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .ov-track-hero,
     .ov-album,
@@ -659,7 +555,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   import { renderTopList } from "../components/charts/topList.ts";
   import { renderTrendLine } from "../components/charts/trendLine.ts";
   import type {
-    ApproxHistoryData,
     MetaData,
     NowPlayingData,
     OverviewData,
@@ -792,12 +687,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     animateBigNumber(el("hero-number"), data.totalMsAllTime, (v) => formatDuration(v));
 
-    const delta = data.deltas.last30dVsPrevious30dPct;
-    if (delta !== null) {
-      const subEl = el("hero-sub");
-      const sign = delta >= 0 ? "+" : "";
-      subEl.textContent = `${sign}${formatPercent(delta)} vs les 30 jours précédents`;
-      subEl.classList.add(delta >= 0 ? "is-up" : "is-down");
+    // The hero number is a lifetime cumulative total, so it gets a subtitle
+    // that describes that span. The 30-day delta used to sit here, which read
+    // as "your all-time total moved 3% since last month" — harmless while the
+    // history was one month long and both meant the same window, nonsense
+    // once it covered three years. It now sits on the 30-day chart below,
+    // which is the thing it actually measures.
+    if (data.firstPlayDate) {
+      el("hero-sub").textContent = `Depuis le ${new Date(data.firstPlayDate).toLocaleDateString("fr-FR", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })} · ${formatNumber(data.totalListeningDays)} jours d'écoute`;
     }
 
     animateBigNumber(el("stat-tracks"), data.uniqueTracks, (v) => formatNumber(v));
@@ -820,16 +721,26 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     el("top-artists-label").textContent = `Top artistes${windowSuffix}`;
     el("top-tracks-label").textContent = `Top titres${windowSuffix}`;
     el("top-albums-label").textContent = `Top albums${windowSuffix}`;
-    el("chart-period").textContent =
-      coverageDays !== null && coverageDays >= 30 ? "30 derniers jours" : "depuis le début du suivi";
+    const chartIs30d = coverageDays !== null && coverageDays >= 30;
+    el("chart-period").textContent = chartIs30d ? "30 derniers jours" : "depuis le début du suivi";
 
+    // Only meaningful when the chart really is the last 30 days.
+    const delta = data.deltas.last30dVsPrevious30dPct;
+    if (chartIs30d && delta !== null) {
+      const deltaEl = el("chart-delta");
+      deltaEl.textContent = `${delta >= 0 ? "+" : ""}${formatPercent(delta)} vs 30 j précédents`;
+      deltaEl.classList.add(delta >= 0 ? "is-up" : "is-down");
+    }
+
+    // Only reachable on a fresh install, before the historical export is
+    // imported. It used to point at "Aperçu longue durée" for the long view;
+    // that section is gone now that the export is the long view.
     if (coverageDays !== null && coverageDays < 30) {
       const note = el("coverage-note");
       note.hidden = false;
       note.textContent =
-        'Ce total ne reflète que le suivi précis démarré récemment — pas ton historique Spotify complet. ' +
-        'Regarde "Aperçu longue durée" plus bas pour un classement basé sur tout ton historique, ' +
-        "et importe ton export Spotify pour des stats précises sur le long terme.";
+        "Ce total ne couvre que le suivi précis démarré récemment. Importe ton export " +
+        "Spotify (Extended Streaming History) pour remonter tout ton historique.";
     }
 
     const w = data.windows.last30d;
@@ -911,46 +822,5 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       animateBigNumber(el("gc-number"), meta.recordCount, (v) => formatNumber(v));
     }
 
-    const approxRes = await fetch(`${import.meta.env.BASE_URL}data/approx-history.json`);
-    if (approxRes.ok) {
-      const approx = (await approxRes.json()) as ApproxHistoryData;
-      el("approx-history-section").hidden = false;
-
-      const approxToggleBtn = el("approx-toggle-btn") as HTMLButtonElement;
-      const approxBody = el("approx-body");
-      approxToggleBtn.addEventListener("click", () => {
-        const expanded = approxToggleBtn.getAttribute("aria-expanded") === "true";
-        approxBody.hidden = expanded;
-        approxToggleBtn.setAttribute("aria-expanded", String(!expanded));
-        approxToggleBtn.textContent = expanded ? "Afficher" : "Masquer";
-      });
-
-      const asItems = (items: (typeof approx.mediumTerm.topArtists), kind: "artist" | "track") =>
-        items.slice(0, 20).map((a) => ({
-          label: a.name,
-          sublabel: a.sublabel,
-          imageUrl: a.imageUrl,
-          value: a.minutes,
-          spotifyUrl: a.spotifyUrl,
-          kind,
-          id: a.id,
-        }));
-
-      function renderPeriod(period: "mediumTerm" | "longTerm") {
-        const bucket = approx[period];
-        renderTopList(el("approx-artists"), asItems(bucket.topArtists, "artist"), () => "", "circle");
-        renderTopList(el("approx-tracks"), asItems(bucket.topTracks, "track"), () => "");
-      }
-
-      renderPeriod("mediumTerm");
-
-      document.querySelectorAll<HTMLButtonElement>(".period-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll(".period-btn").forEach((b) => b.classList.remove("is-active"));
-          btn.classList.add("is-active");
-          renderPeriod(btn.dataset.period as "mediumTerm" | "longTerm");
-        });
-      });
-    }
   });
 </script>
