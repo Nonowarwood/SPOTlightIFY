@@ -7,10 +7,16 @@ import { responsiveSvg, showTooltip, hideTooltip, renderEmptyState } from "./cha
 const DAY_LABELS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 /** matrix[dayOfWeek 0=Mon..6=Sun][hour 0..23] = minutes listened */
-export function renderHourDayHeatmap(container: HTMLElement, matrix: number[][]): void {
+export function renderHourDayHeatmap(
+  container: HTMLElement,
+  matrix: number[][],
+  /** Shown when the grid is entirely empty. The weekly view needs its own
+   *  wording — a week that started an hour ago isn't missing data. */
+  emptyMessage = "Pas encore assez de données.",
+): void {
   const total = matrix.flat().reduce((a, b) => a + b, 0);
   if (total === 0) {
-    renderEmptyState(container, "Pas encore assez de données.");
+    renderEmptyState(container, emptyMessage);
     return;
   }
 

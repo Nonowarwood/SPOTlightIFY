@@ -55,8 +55,13 @@ export interface TrendsData {
 
 export interface HeatmapData {
   calendar: { date: string; minutes: number }[];
-  /** [dayOfWeek 0=Mon..6=Sun][hour 0..23] = minutes */
+  /** [dayOfWeek 0=Mon..6=Sun][hour 0..23] = minutes, over all history */
   hourDayMatrix: number[][];
+  /** Same shape, restricted to the week in progress. Resets every Monday:
+   *  the aggregation reruns on each build, so the boundary simply moves. */
+  hourDayMatrixThisWeek: number[][];
+  /** Monday of the week in progress, YYYY-MM-DD in Paris time. */
+  weekStart: string;
 }
 
 export interface GenresData {
