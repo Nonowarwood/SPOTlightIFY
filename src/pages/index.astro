@@ -63,6 +63,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           <p class="section-title">Artistes</p>
           <p id="stat-artists" class="stat-value tabular is-loading">—</p>
         </div>
+        <div class="card ov-mini">
+          <p class="section-title">Albums</p>
+          <p id="stat-albums" class="stat-value tabular is-loading">—</p>
+        </div>
       </div>
 
       <div id="section-top-artists" class="card">
@@ -252,14 +256,24 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     transition: width 1s linear;
   }
 
+  /* Three counts, on a 340px rail — they sit side by side rather than
+     wrapping, so the numbers step down a size to keep breathing room. */
   .ov-mini-row {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.7rem;
+  }
+
+  .ov-mini .stat-value {
+    font-size: 1.45rem;
+  }
+
+  .ov-mini .section-title {
+    margin-bottom: 0.4rem;
   }
 
   .ov-mini {
-    padding: 1.1rem 1.25rem;
+    padding: 0.95rem 0.9rem;
   }
 
   .stat-value {
@@ -708,6 +722,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     animateBigNumber(el("stat-tracks"), data.uniqueTracks, (v) => formatNumber(v));
     animateBigNumber(el("stat-artists"), data.uniqueArtists, (v) => formatNumber(v));
+    animateBigNumber(el("stat-albums"), data.uniqueAlbums, (v) => formatNumber(v));
 
     // "30 derniers jours" is only honest once the tracker has actually been
     // running that long — otherwise it silently means "since tracking started"

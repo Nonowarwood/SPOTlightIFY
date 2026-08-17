@@ -8,26 +8,39 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     <p class="page-subtitle">Séries, sessions et obsessions.</p>
   </header>
   <section class="stack">
-    <div id="section-streaks" class="grid-2">
-      <div class="card">
+    <div id="section-streaks" class="rc-stat-grid">
+      <div class="card rc-stat">
         <p class="section-title">Plus longue série</p>
         <p id="stat-longest-streak" class="stat-value tabular is-loading">—</p>
+        <p id="ctx-longest-streak" class="stat-context"></p>
       </div>
-      <div class="card">
+      <div class="card rc-stat">
         <p class="section-title">Série actuelle</p>
         <p id="stat-current-streak" class="stat-value tabular is-loading">—</p>
+        <p id="ctx-current-streak" class="stat-context"></p>
       </div>
-    </div>
-    <div class="grid-2">
-      <div class="card">
+      <div class="card rc-stat">
         <p class="section-title">Taux de skip</p>
         <p id="stat-skip-rate" class="stat-value tabular is-loading">—</p>
+        <p id="ctx-skip-rate" class="stat-context"></p>
       </div>
-      <div id="section-sessions" class="card">
+      <div id="section-sessions" class="card rc-stat">
         <p class="section-title">Session la plus longue</p>
         <p id="stat-longest-session" class="stat-value tabular is-loading">—</p>
+        <p id="ctx-longest-session" class="stat-context"></p>
       </div>
     </div>
+
+    <div id="section-discovery" class="card">
+      <div class="card-head">
+        <div>
+          <p class="section-title">Découvertes</p>
+          <p id="discovery-note" class="card-head-note"></p>
+        </div>
+      </div>
+      <div id="discovery-chart"></div>
+    </div>
+
     <div id="section-most-replayed" class="card">
       <p class="section-title">Titres les plus rejoués</p>
       <div id="most-replayed"></div>
@@ -40,35 +53,113 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     padding: 2.5rem 0 1.75rem;
   }
 
+  /* Four figures across on a wide screen instead of a 2×2 of near-empty
+     cards — they are one row of readings, not four separate panels. */
+  .rc-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1.25rem;
+  }
+
+  .rc-stat {
+    display: flex;
+    flex-direction: column;
+  }
+
   .stat-value {
     font-size: 2rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     font-family: var(--font-display);
+    margin: 0;
   }
 </style>
 
 <script>
   import { onUnlock } from "../lib/gate.ts";
-  import { formatPercent } from "../lib/theme.ts";
+  import { formatNumber, formatPercent } from "../lib/theme.ts";
   import { renderTopList } from "../components/charts/topList.ts";
+  import { renderTrendLine } from "../components/charts/trendLine.ts";
   import { animateBigNumber } from "../components/charts/bigNumber.ts";
   import type { RecordsData } from "../lib/data-types.ts";
+
+  function el(id: string): HTMLElement {
+    return document.getElementById(id)!;
+  }
+
+  /** "12 oct. 2024" */
+  function shortDate(iso: string): string {
+    return new Date(`${iso}T00:00:00`).toLocaleDateString("fr-FR", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  }
+
+  /** 513 -> "8 h 33" — minutes stop being graspable past a couple of hours. */
+  function asHours(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, "0")}`;
+  }
 
   onUnlock(async () => {
     const res = await fetch(`${import.meta.env.BASE_URL}data/records.json`);
     if (!res.ok) return;
     const data = (await res.json()) as RecordsData;
 
-    animateBigNumber(document.getElementById("stat-longest-streak")!, data.longestStreakDays, (v) => `${Math.round(v)} j`);
-    animateBigNumber(document.getElementById("stat-current-streak")!, data.currentStreakDays, (v) => `${Math.round(v)} j`);
-    const skipRateEl = document.getElementById("stat-skip-rate")!;
+    animateBigNumber(el("stat-longest-streak"), data.longestStreakDays, (v) => `${Math.round(v)} j`);
+    if (data.longestStreakStart && data.longestStreakEnd) {
+      el("ctx-longest-streak").textContent =
+        `Du ${shortDate(data.longestStreakStart)} au ${shortDate(data.longestStreakEnd)}`;
+    }
+
+    animateBigNumber(el("stat-current-streak"), data.currentStreakDays, (v) => `${Math.round(v)} j`);
+    el("ctx-current-streak").textContent = data.currentStreakStart
+      ? `Depuis le ${shortDate(data.currentStreakStart)}`
+      : "Aucune série en cours";
+
+    const skipRateEl = el("stat-skip-rate");
     skipRateEl.classList.remove("is-loading");
     skipRateEl.textContent = data.skipRate === null ? "N/A" : formatPercent(data.skipRate);
-    animateBigNumber(document.getElementById("stat-longest-session")!, data.longestSessionMinutes, (v) => `${Math.round(v)} min`);
+    // Only the historical export reports skip state, so naming the sample
+    // stops the rate from reading as "39% of everything you've ever played".
+    el("ctx-skip-rate").textContent =
+      data.skipRate === null
+        ? "Aucune donnée de skip disponible"
+        : `Sur ${formatNumber(data.skipRateSampleSize)} écoutes documentées`;
+
+    animateBigNumber(el("stat-longest-session"), data.longestSessionMinutes, (v) => `${Math.round(v)} min`);
+    el("ctx-longest-session").textContent = `${asHours(data.longestSessionMinutes)} d'affilée, sans coupure de 30 min`;
+
+    // Discovery: how much genuinely new music each month brought. The month
+    // in progress is dropped for the same reason the Trends chart drops it —
+    // a half-elapsed month always looks like a collapse.
+    const currentMonth = new Date().toISOString().slice(0, 7);
+    const months = data.discoveryByMonth.filter((m) => m.month < currentMonth);
+    if (months.length > 1) {
+      el("discovery-note").textContent =
+        `Premières écoutes par mois — mois en cours exclu`;
+      renderTrendLine(
+        el("discovery-chart"),
+        [
+          {
+            name: "Nouveaux titres",
+            points: months.map((m) => ({ date: new Date(`${m.month}-01`), value: m.newTracks })),
+          },
+          {
+            name: "Nouveaux artistes",
+            points: months.map((m) => ({ date: new Date(`${m.month}-01`), value: m.newArtists })),
+          },
+        ],
+        (n) => formatNumber(n),
+      );
+    } else {
+      el("section-discovery").hidden = true;
+    }
 
     renderTopList(
-      document.getElementById("most-replayed")!,
+      el("most-replayed"),
       data.mostReplayed.map((t) => ({
         label: t.name,
         sublabel: t.sublabel,

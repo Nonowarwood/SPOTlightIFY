@@ -9,17 +9,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   </header>
   <section class="stack">
     <div id="section-genres" class="card">
-      <div class="sound-card-head">
-        <p class="section-title">Genres les plus écoutés</p>
-        <span id="genre-coverage" class="sound-note" hidden></span>
+      <div class="card-head">
+        <div>
+          <p class="section-title">Genres les plus écoutés</p>
+          <p id="genre-coverage" class="card-head-note" hidden></p>
+        </div>
+        <div id="genre-years" class="scope-toggle" role="group" aria-label="Année"></div>
       </div>
       <div id="genre-list"></div>
     </div>
     <div id="section-ambiance">
       <div id="mood-card" class="card" hidden>
-        <div class="sound-card-head">
+        <div class="card-head">
           <p class="section-title">Ambiance moyenne</p>
-          <span id="mood-coverage" class="sound-note" hidden></span>
+          <span id="mood-coverage" class="card-head-note" hidden></span>
         </div>
         <div id="mood-stats" class="mood-grid"></div>
       </div>
@@ -50,19 +53,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 1.25rem;
   }
 
-  .sound-card-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-  }
-
-  .sound-note {
-    font-size: 0.75rem;
-    color: var(--color-text-faint);
-  }
-
   .mood-unavailable-text {
     color: var(--color-text-muted);
     font-size: 0.88rem;
@@ -87,20 +77,47 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     const genresRes = await fetch(`${import.meta.env.BASE_URL}data/genres.json`);
     if (genresRes.ok) {
       const genres = (await genresRes.json()) as GenresData;
-      renderTopList(
-        document.getElementById("genre-list")!,
-        genres.topGenres.map((g) => ({ label: g.name, value: g.minutes })),
-        (n) => `${formatNumber(n)} min`,
-      );
+      const listEl = document.getElementById("genre-list")!;
+      const coverageEl = document.getElementById("genre-coverage")!;
 
       // Genres come from Last.fm and backfill over days, so the ranking can
       // legitimately speak for a fraction of the library. Say which fraction
       // instead of letting it pass as the whole picture.
       if (genres.coverage < 0.9) {
-        const note = document.getElementById("genre-coverage")!;
-        note.hidden = false;
-        note.textContent = `Sur ${asPercent(genres.coverage)} de tes écoutes`;
+        coverageEl.hidden = false;
+        coverageEl.textContent = `Sur ${asPercent(genres.coverage)} de tes écoutes`;
       }
+
+      function showGenres(scope: string) {
+        const rows = scope === "all" ? genres.topGenres : genres.byYear[scope] ?? [];
+        renderTopList(
+          listEl,
+          rows.map((g) => ({ label: g.name, value: g.minutes })),
+          (n) => `${formatNumber(n)} min`,
+        );
+      }
+
+      // Per-year breakdown: already aggregated, and the only place on the
+      // site where taste is shown changing over time rather than as one
+      // flattened average of three years.
+      const years = Object.keys(genres.byYear).sort().reverse();
+      const toggle = document.getElementById("genre-years")!;
+      const scopes = [{ key: "all", label: "Tout" }, ...years.map((y) => ({ key: y, label: y }))];
+      toggle.innerHTML = scopes
+        .map(
+          (s, i) =>
+            `<button type="button" class="scope-btn${i === 0 ? " is-active" : ""}" data-genre-scope="${s.key}">${s.label}</button>`,
+        )
+        .join("");
+      toggle.querySelectorAll<HTMLButtonElement>(".scope-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          toggle.querySelectorAll(".scope-btn").forEach((b) => b.classList.remove("is-active"));
+          btn.classList.add("is-active");
+          showGenres(btn.dataset.genreScope!);
+        });
+      });
+
+      showGenres("all");
     }
 
     const soundRes = await fetch(`${import.meta.env.BASE_URL}data/sound.json`);

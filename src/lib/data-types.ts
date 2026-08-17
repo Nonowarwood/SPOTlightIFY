@@ -113,8 +113,16 @@ export interface SoundData {
 export interface RecordsData {
   longestStreakDays: number;
   currentStreakDays: number;
+  /** Bounds of the longest run (YYYY-MM-DD), so the figure can name its dates. */
+  longestStreakStart: string | null;
+  longestStreakEnd: string | null;
+  /** Day the current run began; null when there is no run in progress. */
+  currentStreakStart: string | null;
   /** null when no historical-source data with a real skip flag has been imported yet. */
   skipRate: number | null;
+  /** Plays the skip rate was measured on — the live poller doesn't report
+   *  skip state, so this is well below the total play count. */
+  skipRateSampleSize: number;
   discoveryByMonth: { month: string; newArtists: number; newTracks: number }[];
   mostReplayed: RankedItem[];
   longestSessionMinutes: number;

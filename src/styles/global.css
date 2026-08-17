@@ -428,6 +428,75 @@ a {
   font-size: 0.85rem;
 }
 
+/* Segmented period switch, shared by every card that scopes its data
+ * (Patterns, Artistes, Son). Global rather than per-page so the three stay
+ * identical — they read as one control the user learns once. */
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.card-head .section-title {
+  margin-bottom: 0;
+}
+
+.card-head-note {
+  color: var(--color-text-faint);
+  font-size: 0.75rem;
+  margin: 0.3rem 0 0;
+}
+
+.scope-toggle {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.scope-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-family: var(--font-body);
+  padding: 0.4rem 0.9rem;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.scope-btn:hover {
+  color: var(--color-text);
+}
+
+.scope-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.scope-btn.is-active {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+/* Supporting line under a big stat number — turns a bare figure into a fact
+ * ("296 j" -> "du 12 oct. 2024 au 3 août 2025"). */
+.stat-context {
+  color: var(--color-text-faint);
+  font-size: 0.78rem;
+  margin: 0.35rem 0 0;
+  line-height: 1.45;
+}
+
 /* Respect reduced-transparency: glass surfaces fall back to solid, no blur.
  * Placed last on purpose — same specificity as .card/.chart-tooltip's own
  * rules above, so source order is what makes this override win. */

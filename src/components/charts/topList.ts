@@ -142,8 +142,11 @@ function injectStylesOnce(): void {
     .top-list-labels { display: flex; flex-direction: column; min-width: 0; gap: 0.15rem; }
     .top-list-label { font-size: 0.92rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .top-list-sublabel { font-size: 0.76rem; color: var(--color-text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* No width cap: the bar encodes a proportion, so it has to span the row
+       it is measured against. Capped at 320px it read as a stub with a
+       thousand pixels of dead space behind it on a wide card. */
     .top-list-bar-track {
-      height: 3px; margin-top: 0.3rem; max-width: 320px;
+      height: 3px; margin-top: 0.35rem; width: 100%;
       background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden;
     }
     .top-list-bar {

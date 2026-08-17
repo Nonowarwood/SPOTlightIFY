@@ -13,10 +13,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div id="calendar-heatmap" class="scroll-x"></div>
     </div>
     <div id="section-hour-day" class="card">
-      <div class="hd-head">
-        <div class="hd-head-text">
+      <div class="card-head">
+        <div>
           <p class="section-title">Heure de la journée × jour de la semaine</p>
-          <p id="hd-scope-note" class="hd-note"></p>
+          <p id="hd-scope-note" class="card-head-note"></p>
         </div>
         <div class="scope-toggle" role="group" aria-label="Période">
           <button type="button" class="scope-btn is-active" data-scope="week">Cette semaine</button>
@@ -37,83 +37,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     overflow-x: auto;
   }
 
-  .hd-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
-    margin-bottom: 0.9rem;
-  }
-
-  .hd-head-text .section-title {
-    margin-bottom: 0;
-  }
-
-  .hd-note {
-    color: var(--color-text-faint);
-    font-size: 0.75rem;
-    margin: 0.3rem 0 0;
-  }
-
-  .scope-toggle {
-    display: inline-flex;
-    background: rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    padding: 2px;
-    flex-shrink: 0;
-  }
-
-  .scope-btn {
-    appearance: none;
-    border: none;
-    background: transparent;
-    color: var(--color-text-muted);
-    font-size: 0.8rem;
-    font-weight: 500;
-    font-family: var(--font-body);
-    padding: 0.4rem 0.9rem;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
-  }
-
-  .scope-btn:hover {
-    color: var(--color-text);
-  }
-
-  .scope-btn:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  .scope-btn.is-active {
-    background: rgba(255, 255, 255, 0.22);
-    color: var(--color-text);
-    font-weight: 600;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
-  }
-
-  /* The calendar opens scrolled to the most recent week, so there is always
-     history off-screen to the left. Fading both edges is the only cue that
-     the card scrolls at all — without it the chart just looked cropped. */
-  .scroll-x.is-scrollable {
-    --edge: 28px;
-    -webkit-mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      #000 var(--edge),
-      #000 calc(100% - var(--edge)),
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      to right,
-      transparent 0,
-      #000 var(--edge),
-      #000 calc(100% - var(--edge)),
-      transparent 100%
-    );
-  }
 </style>
 
 <script>

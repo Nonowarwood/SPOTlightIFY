@@ -5,21 +5,40 @@ import type { RecordsData, RankedItem } from "../../src/lib/data-types.ts";
 
 const SESSION_GAP_MS = 30 * 60 * 1000; // a new session starts after 30 min of silence
 
-function buildStreaks(days: Set<string>): { longest: number; current: number } {
+interface Streaks {
+  longest: number;
+  current: number;
+  /** Bounds of the longest run, so "296 j" can say *which* 296 days. */
+  longestStart: string | null;
+  longestEnd: string | null;
+  currentStart: string | null;
+}
+
+function buildStreaks(days: Set<string>): Streaks {
   const sorted = [...days].sort();
-  if (sorted.length === 0) return { longest: 0, current: 0 };
+  if (sorted.length === 0) {
+    return { longest: 0, current: 0, longestStart: null, longestEnd: null, currentStart: null };
+  }
 
   let longest = 1;
   let running = 1;
+  let runStart = 0;
+  let longestStartIdx = 0;
+  let longestEndIdx = 0;
   for (let i = 1; i < sorted.length; i++) {
     const prev = new Date(sorted[i - 1]!);
     const curr = new Date(sorted[i]!);
     const diffDays = Math.round((curr.getTime() - prev.getTime()) / 86_400_000);
     if (diffDays === 1) {
       running++;
-      longest = Math.max(longest, running);
+      if (running > longest) {
+        longest = running;
+        longestStartIdx = runStart;
+        longestEndIdx = i;
+      }
     } else {
       running = 1;
+      runStart = i;
     }
   }
 
@@ -37,7 +56,13 @@ function buildStreaks(days: Set<string>): { longest: number; current: number } {
   const daysSinceLast = Math.round((Date.now() - lastDay.getTime()) / 86_400_000);
   if (daysSinceLast > 1) current = 0;
 
-  return { longest, current };
+  return {
+    longest,
+    current,
+    longestStart: sorted[longestStartIdx] ?? null,
+    longestEnd: sorted[longestEndIdx] ?? null,
+    currentStart: current > 0 ? sorted[sorted.length - current] ?? null : null,
+  };
 }
 
 function buildDiscovery(plays: RawPlay[]): { month: string; newArtists: number; newTracks: number }[] {
@@ -114,7 +139,7 @@ function buildLongestSession(plays: RawPlay[]): number {
 
 export function buildRecords(plays: RawPlay[], albumImageCache: AlbumImageCache): RecordsData {
   const days = new Set(plays.map((p) => p.played_at.slice(0, 10)));
-  const { longest, current } = buildStreaks(days);
+  const streaks = buildStreaks(days);
 
   const historicalPlays = plays.filter((p) => p.source === "historical" && p.skipped !== null);
   const skipRate =
@@ -123,9 +148,15 @@ export function buildRecords(plays: RawPlay[], albumImageCache: AlbumImageCache)
       : historicalPlays.filter((p) => p.skipped).length / historicalPlays.length;
 
   return {
-    longestStreakDays: longest,
-    currentStreakDays: current,
+    longestStreakDays: streaks.longest,
+    currentStreakDays: streaks.current,
+    longestStreakStart: streaks.longestStart,
+    longestStreakEnd: streaks.longestEnd,
+    currentStreakStart: streaks.currentStart,
     skipRate,
+    // The rate only counts plays that actually report skip state, so the
+    // page can say what it was measured on instead of implying "everything".
+    skipRateSampleSize: historicalPlays.length,
     discoveryByMonth: buildDiscovery(plays),
     mostReplayed: buildMostReplayed(plays, albumImageCache),
     longestSessionMinutes: buildLongestSession(plays),

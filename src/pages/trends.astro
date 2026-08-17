@@ -13,11 +13,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div id="trend-chart"></div>
     </div>
     <div id="section-monthly-minutes" class="card">
-      <div class="trend-card-head">
+      <div class="card-head">
         <p class="section-title">Minutes écoutées par mois</p>
-        <span id="monthly-note" class="trend-note" hidden></span>
+        <span id="monthly-note" class="card-head-note" hidden></span>
       </div>
       <div id="monthly-chart"></div>
+    </div>
+    <div id="section-yearly" class="card">
+      <div class="card-head">
+        <div>
+          <p class="section-title">Par année</p>
+          <p class="card-head-note">Le cumul de chaque année civile</p>
+        </div>
+      </div>
+      <div id="yearly-list" class="year-grid"></div>
     </div>
   </section>
 </BaseLayout>
@@ -26,28 +35,108 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .page-header {
     padding: 2.5rem 0 1.75rem;
   }
+</style>
 
-  .trend-card-head {
+<!-- is:global: the year cells are built client-side, and Astro's scoped
+     styles only tag elements that exist at build time — a scoped rule would
+     never match them. Namespaced .year-* so nothing leaks. -->
+<style is:global>
+  /* Years are categories in chronological order, not a leaderboard — so no
+     rank numbers and no ranked-list component, just four readings with a
+     bar for relative weight. */
+  .year-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1.1rem;
+  }
+
+  .year-cell {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-    flex-wrap: wrap;
+    flex-direction: column;
+    gap: 0.35rem;
   }
 
-  .trend-note {
-    font-size: 0.75rem;
-    color: var(--color-text-faint);
+  .year-label {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    font-weight: 600;
   }
+
+  .year-label span {
+    color: var(--color-text-faint);
+    font-weight: 400;
+  }
+
+  .year-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-family: var(--font-display);
+    line-height: 1.1;
+  }
+
+  .year-bar-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    margin-top: 0.15rem;
+  }
+
+  .year-bar {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-cat-1) 85%, white);
+    transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .year-bar {
+      transition: none;
+    }
+  }
+
 </style>
 
 <script>
   import { onUnlock } from "../lib/gate.ts";
   import { formatNumber } from "../lib/theme.ts";
   import { renderTrendLine } from "../components/charts/trendLine.ts";
-  import type { TrendsData } from "../lib/data-types.ts";
+  import type { OverviewData, TrendsData } from "../lib/data-types.ts";
 
   onUnlock(async () => {
+    // Yearly totals live in overview.json — already aggregated there, and the
+    // per-year cumulative is the one read the two charts above can't give:
+    // the daily average smooths it out and the monthly view never sums.
+    const overviewRes = await fetch(`${import.meta.env.BASE_URL}data/overview.json`);
+    if (overviewRes.ok) {
+      const overview = (await overviewRes.json()) as OverviewData;
+      const currentYear = String(new Date().getFullYear());
+      const years = Object.keys(overview.totalMsByYear).sort();
+      const minutesFor = (y: string) => Math.round((overview.totalMsByYear[y] ?? 0) / 60000);
+      const peak = Math.max(...years.map(minutesFor), 1);
+
+      const grid = document.getElementById("yearly-list")!;
+      grid.innerHTML = years
+        .map((year) => {
+          const minutes = minutesFor(year);
+          const suffix = year === currentYear ? ' <span>(en cours)</span>' : "";
+          return `<div class="year-cell">
+            <span class="year-label">${year}${suffix}</span>
+            <span class="year-value tabular">${formatNumber(minutes)} min</span>
+            <span class="year-bar-track"><span class="year-bar" data-pct="${(minutes / peak) * 100}"></span></span>
+          </div>`;
+        })
+        .join("");
+      requestAnimationFrame(() => {
+        grid.querySelectorAll<HTMLElement>(".year-bar").forEach((bar) => {
+          bar.style.width = `${bar.dataset.pct}%`;
+        });
+      });
+    }
+
     const res = await fetch(`${import.meta.env.BASE_URL}data/trends.json`);
     if (!res.ok) return;
     const data = (await res.json()) as TrendsData;
