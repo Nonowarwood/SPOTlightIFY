@@ -1,0 +1,24 @@
+---
+// A titled row of cards. Shows one row only, as many cards as fit the
+// width (extra cards are laid out on hidden rows), like Spotify's home.
+// "Tout afficher" links to the full list when there is one.
+interface Props {
+  title: string;
+  subtitle?: string;
+  moreHref?: string | null;
+  moreLabel?: string;
+}
+const { title, subtitle, moreHref, moreLabel = "Tout afficher" } = Astro.props;
+---
+<section class="shelf">
+  <header class="shelf-head">
+    <div>
+      {subtitle && <p class="shelf-kicker">{subtitle}</p>}
+      <h2 class="shelf-title">{title}</h2>
+    </div>
+    {moreHref && <a class="link-more" href={moreHref}>{moreLabel}</a>}
+  </header>
+  <div class="shelf-row">
+    <slot />
+  </div>
+</section>

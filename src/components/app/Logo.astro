@@ -1,0 +1,35 @@
+---
+// SPOTlightIFY's mark: the original four bars, flat (no app-icon tile, no
+// halo), white fading to sky blue. `mono` draws it in plain white, for use
+// on coloured backgrounds (playlist covers). public/favicon.svg is the same
+// drawing.
+interface Props {
+  size?: number;
+  mono?: boolean;
+  wordmark?: boolean;
+  class?: string;
+}
+const { size = 32, mono = false, wordmark = false, class: className } = Astro.props;
+// Gradient ids must be unique per instance: a hidden copy (e.g. the library
+// on phones) would otherwise break every other copy that points at its defs.
+const uid = `lg${Math.random().toString(36).slice(2, 8)}`;
+---
+<span class:list={["logo", className]}>
+  <svg class="logo-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <linearGradient id={uid} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ffffff" />
+        <stop offset="1" stop-color={mono ? "#ffffff" : "#8fd7ff"} />
+      </linearGradient>
+    </defs>
+    <g fill={`url(#${uid})`}>
+      <rect x="8" y="26" width="8.5" height="18" rx="4.25" />
+      <rect x="20.5" y="16" width="8.5" height="36" rx="4.25" />
+      <rect x="33" y="7" width="8.5" height="50" rx="4.25" />
+      <rect x="45.5" y="20" width="8.5" height="26" rx="4.25" />
+    </g>
+  </svg>
+  {wordmark && (
+    <span class="logo-word"><b>SPOT</b>light<b>IFY</b></span>
+  )}
+</span>

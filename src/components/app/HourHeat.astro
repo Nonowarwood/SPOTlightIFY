@@ -1,0 +1,70 @@
+---
+// When you listen: day of the week × hour of the day (Paris time), one blue
+// ramp from dark (little) to light (a lot). Levels are quantiles of the
+// non-empty cells, so a few huge hours don't flatten everything else.
+import { formatHours } from "../../lib/format";
+
+interface Props {
+  /** [day 0=Mon..6=Sun][hour 0..23] = minutes */
+  matrix: number[][];
+  label: string;
+}
+const { matrix, label } = Astro.props;
+const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+const DAYS_LONG = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+const values = matrix.flat().filter((v) => v > 0).sort((a, b) => a - b);
+const cuts = [1, 2, 3, 4, 5, 6].map((k) => values[Math.floor((values.length * k) / 7)] ?? Infinity);
+const level = (v: number) => (v <= 0 ? 0 : 1 + cuts.filter((c) => v >= c).length);
+
+let best = { day: 0, hour: 0, minutes: -1 };
+matrix.forEach((row, day) => row.forEach((minutes, hour) => {
+  if (minutes > best.minutes) best = { day, hour, minutes };
+}));
+const dayTotals = matrix.map((row) => row.reduce((a, b) => a + b, 0));
+const bestDay = dayTotals.indexOf(Math.max(...dayTotals));
+const summary = `${label}. Ton créneau le plus fort : le ${DAYS_LONG[best.day]!.toLowerCase()} à ${best.hour} h. Ton jour le plus fort : le ${DAYS_LONG[bestDay]!.toLowerCase()}.`;
+---
+<figure class="heat-figure">
+  <div class="hours-heat" role="img" aria-label={summary}>
+    {matrix.map((row, day) => (
+      <>
+        <span class="heat-label">{DAYS[day]}</span>
+        <div class="heat">
+          {row.map((minutes, hour) => (
+            <i data-l={level(minutes)} data-tip={`${DAYS_LONG[day]}, ${hour} h–${hour + 1} h · ${formatHours(minutes)} au total`}></i>
+          ))}
+        </div>
+      </>
+    ))}
+    <span></span>
+    <div class="hours-axis" aria-hidden="true">
+      {Array.from({ length: 24 }, (_, h) => <span>{h % 3 === 0 ? `${h} h` : ""}</span>)}
+    </div>
+  </div>
+  <figcaption class="heat-caption">
+    <span>Le plus fort : <b>{DAYS_LONG[best.day]!.toLowerCase()}, {best.hour} h</b> · ton jour : <b>{DAYS_LONG[bestDay]!.toLowerCase()}</b></span>
+    <span class="heat-legend" aria-hidden="true">Moins {[0, 1, 2, 3, 4, 5, 6, 7].map((l) => <i class="heat-swatch" data-l={l}></i>)} Plus</span>
+  </figcaption>
+  <details class="chart-table">
+    <summary>Voir les chiffres</summary>
+    <div class="chart-table-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">Heure</th>{DAYS.map((d) => <th scope="col">{d}</th>)}</tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 24 }, (_, hour) => (
+            <tr>
+              <th scope="row">{hour} h</th>
+              {matrix.map((row) => <td>{formatHours(row[hour] ?? 0)}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</figure>
+
+<script>
+  import "../../lib/chart-tip";
+</script>

@@ -1,0 +1,152 @@
+---
+// Paramètres: personalisation kept in this browser (accent colour, the
+// animated background, the home page's default period), plus the state of
+// the Spotify sync and of the data.
+import AppShell from "../layouts/AppShell.astro";
+import Icon from "../components/app/Icon.astro";
+import { WINDOWS, meta, periods, profile } from "../lib/app-data";
+import { formatDate, formatNumber } from "../lib/format";
+
+const ACCENTS = [
+  { key: "ciel", label: "Bleu ciel", color: "#5ec8fa" },
+  { key: "ambre", label: "Ambre", color: "#fbc65e" },
+  { key: "rose", label: "Rose", color: "#f472b6" },
+  { key: "violet", label: "Violet", color: "#a78bfa" },
+  { key: "menthe", label: "Menthe", color: "#6ee7a0" },
+];
+const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
+const generated = new Date(meta.generatedAt);
+const generatedText = `${formatDate(meta.generatedAt.slice(0, 10))} à ${generated.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}`;
+---
+<AppShell title="Paramètres">
+  <div class="settings" data-settings>
+    <h1>Paramètres</h1>
+
+    <h2>Compte</h2>
+    <div class="setting">
+      <div class="sync-note">
+        <span class="avatar" style="--avatar-size:48px">
+          {profile.imageUrl ? <img src={profile.imageUrl} alt="" /> : initial ?? <Icon name="person" size={22} />}
+        </span>
+        <div class="setting-text">
+          <p>{profile.displayName ?? "Profil Spotify pas encore synchronisé"}</p>
+          <p>
+            {profile.displayName
+              ? "Ton nom et ta photo viennent de ton compte Spotify, synchronisés chaque matin."
+              : "Ton nom et ta photo arriveront avec la prochaine synchronisation du matin."}
+          </p>
+        </div>
+      </div>
+      {profile.url && <a class="pill-btn" href={profile.url} target="_blank" rel="noopener">Ouvrir <Icon name="external" size={14} /></a>}
+    </div>
+
+    <h2>Apparence</h2>
+    <div class="setting">
+      <div class="setting-text">
+        <p>Couleur d’accent</p>
+        <p>Boutons, barres d’écoute et graphiques.</p>
+      </div>
+      <div class="swatches" role="group" aria-label="Couleur d’accent">
+        {ACCENTS.map((a) => (
+          <button class="swatch" type="button" data-accent-choice={a.key} aria-pressed="false" aria-label={a.label} title={a.label} style={`--sw:${a.color}`}></button>
+        ))}
+      </div>
+    </div>
+    <div class="setting">
+      <div class="setting-text">
+        <p>Fond animé</p>
+        <p>La vague bleue derrière l’interface. Désactive-la pour un fond uni.</p>
+      </div>
+      <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Fond animé" data-bg-switch></button>
+    </div>
+
+    <h2>Accueil</h2>
+    <div class="setting">
+      <div class="setting-text">
+        <p>Période par défaut</p>
+        <p>Celle que l’Accueil affiche en arrivant.</p>
+      </div>
+      <div class="segmented" role="group" aria-label="Période par défaut">
+        {WINDOWS.map((w) => (
+          <button type="button" data-period-choice={w.key} aria-pressed="false">{w.label}</button>
+        ))}
+      </div>
+    </div>
+
+    <h2>Données</h2>
+    <div class="setting">
+      <div class="setting-text">
+        <p>{formatNumber(meta.recordCount)} lectures enregistrées, dont {formatNumber(periods.allTime.plays)} écoutes</p>
+        <p>
+          Depuis le {periods.allTime.since ? formatDate(periods.allTime.since) : "début"}. Une lecture compte comme écoute à partir de 30 secondes, comme chez Spotify.
+        </p>
+      </div>
+    </div>
+    <div class="setting">
+      <div class="setting-text">
+        <p>Dernière mise à jour</p>
+        <p>{generatedText}. Tes écoutes sont relevées toutes les 2 minutes et le site se met à jour tout seul.</p>
+      </div>
+    </div>
+
+    <div class="settings-foot">
+      <button class="pill-btn" type="button" data-reset>Rétablir les réglages par défaut</button>
+      <p class="settings-saved" data-saved aria-live="polite"></p>
+    </div>
+  </div>
+</AppShell>
+
+<script>
+  type Prefs = { accent?: string; bg?: boolean; period?: string };
+  const KEY = "spotlightify:prefs";
+
+  function read(): Prefs {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) || "{}") as Prefs;
+    } catch {
+      return {};
+    }
+  }
+
+  function init() {
+    const root = document.querySelector<HTMLElement>("[data-settings]");
+    if (!root) return;
+    let prefs = read();
+    const saved = root.querySelector<HTMLElement>("[data-saved]")!;
+    let savedTimer = 0;
+
+    function render() {
+      for (const b of root!.querySelectorAll<HTMLElement>("[data-accent-choice]")) {
+        b.setAttribute("aria-pressed", String(b.dataset.accentChoice === (prefs.accent ?? "ciel")));
+      }
+      root!.querySelector("[data-bg-switch]")!.setAttribute("aria-checked", String(prefs.bg !== false));
+      for (const b of root!.querySelectorAll<HTMLElement>("[data-period-choice]")) {
+        b.setAttribute("aria-pressed", String(b.dataset.periodChoice === (prefs.period ?? "last30d")));
+      }
+    }
+
+    function save(next: Prefs, message = "Enregistré dans ce navigateur.") {
+      prefs = next;
+      localStorage.setItem(KEY, JSON.stringify(prefs));
+      (window as unknown as { __applyPrefs?: () => void }).__applyPrefs?.();
+      render();
+      saved.textContent = message;
+      clearTimeout(savedTimer);
+      savedTimer = window.setTimeout(() => (saved.textContent = ""), 2500);
+    }
+
+    root.addEventListener("click", (event) => {
+      const el = event.target as Element;
+      const accent = el.closest<HTMLElement>("[data-accent-choice]");
+      if (accent) return save({ ...prefs, accent: accent.dataset.accentChoice });
+      if (el.closest("[data-bg-switch]")) return save({ ...prefs, bg: prefs.bg === false });
+      const period = el.closest<HTMLElement>("[data-period-choice]");
+      if (period) return save({ ...prefs, period: period.dataset.periodChoice });
+      if (el.closest("[data-reset]")) return save({}, "Réglages par défaut rétablis.");
+    });
+
+    render();
+  }
+
+  document.addEventListener("astro:page-load", init);
+</script>

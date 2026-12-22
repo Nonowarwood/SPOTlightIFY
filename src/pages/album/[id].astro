@@ -1,0 +1,109 @@
+---
+// An album, laid out like Spotify's album page: cover, title, artist, year,
+// then the full tracklist with your plays of each track (tracks you never
+// played are greyed out), the release footer and more from the artist.
+import AppShell from "../../layouts/AppShell.astro";
+import Card from "../../components/app/Card.astro";
+import Cover from "../../components/app/Cover.astro";
+import Icon from "../../components/app/Icon.astro";
+import Tracklist from "../../components/app/Tracklist.astro";
+import { albumHref, albumPages, artistHref, findArtist, periods } from "../../lib/app-data";
+import { formatDate, formatHours, formatMonth, formatNumber, formatTotal } from "../../lib/format";
+import type { AlbumPage } from "../../lib/data-types";
+
+export function getStaticPaths() {
+  return albumPages.map((album) => ({ params: { id: album.id }, props: { album } }));
+}
+
+const { album } = Astro.props as { album: AlbumPage };
+const artistPage = findArtist(album.artistId, album.artist);
+const artistLink = artistHref(album.artistId, album.artist);
+const year = album.releaseDate?.slice(0, 4) ?? null;
+const totalMs = album.tracks.reduce((sum, t) => sum + t.durationMs, 0);
+const trackCount = album.tracks.length || album.totalTracks;
+const kind = trackCount <= 3 ? "Single" : trackCount <= 6 ? "EP" : "Album";
+const rows = album.tracks.map((t) => ({
+  name: t.name,
+  href: t.spotifyUrl,
+  sub: album.artist,
+  subHref: artistLink,
+  durationMs: t.durationMs,
+  plays: t.plays,
+  index: t.trackNumber,
+  dim: t.plays === 0,
+}));
+const more = (artistPage?.albums ?? []).filter((a) => a.id !== album.id).slice(0, 12);
+---
+<AppShell title={`${album.name} · ${album.artist}`}>
+  <div class="entity" data-entity data-cover={album.imageUrl ?? ""}>
+    <div class="sticky-head" data-sticky-head aria-hidden="true">
+      <a class="play-fab" href={album.spotifyUrl} target="_blank" rel="noopener" tabindex="-1"><Icon name="play" size={20} /></a>
+      <span class="sticky-title">{album.name}</span>
+    </div>
+
+    <header class="hero" data-hero>
+      <Cover src={album.imageUrl} class="hero-cover" alt="" />
+      <div class="hero-text">
+        <span class="hero-kind">{kind} · n° {album.rank} de tes albums</span>
+        <h1 class:list={["hero-title", { long: album.name.length > 22 }]}>{album.name}</h1>
+        <p class="hero-meta">
+          {artistPage?.imageUrl && <span class="avatar"><img src={artistPage.imageUrl} alt="" /></span>}
+          {artistLink ? <a href={artistLink}><b>{album.artist}</b></a> : <b>{album.artist}</b>}
+          {year && <span class="dim">· {year}</span>}
+          <span class="dim">· {trackCount} titre{trackCount > 1 ? "s" : ""}, {formatTotal(totalMs)}</span>
+        </p>
+        <p class="hero-meta">
+          <span><b>{formatNumber(album.plays)}</b> écoutes</span>
+          <span class="dim">·</span>
+          <span><b>{formatHours(album.minutes)}</b> d’écoute</span>
+        </p>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <div class="action-bar">
+        <a class="play-fab big" href={album.spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${album.name} dans Spotify`}>
+          <Icon name="play" size={28} />
+        </a>
+        <a class="pill-btn" href={album.spotifyUrl} target="_blank" rel="noopener">Voir sur Spotify <Icon name="external" size={14} /></a>
+      </div>
+
+      <div class="stat-tiles entity-stats">
+        <div class="stat"><div class="stat-value">{formatNumber(album.plays)}</div><div class="stat-label">écoutes</div></div>
+        <div class="stat"><div class="stat-value">{formatHours(album.minutes)}</div><div class="stat-label">temps d’écoute</div></div>
+        <div class="stat"><div class="stat-value">n° {formatNumber(album.rank)}</div><div class="stat-label">de tes albums</div><div class="stat-sub">sur {formatNumber(periods.allTime.albums)}</div></div>
+        <div class="stat"><div class="stat-value">{album.tracksPlayed} / {trackCount}</div><div class="stat-label">titres écoutés</div></div>
+        <div class="stat"><div class="stat-value">{formatMonth(album.firstMonth)}</div><div class="stat-label">première écoute</div></div>
+      </div>
+
+      <section class="section">
+        <Tracklist rows={rows} label={album.name} album={false} covers={false} />
+        {(album.releaseDate || album.label) && (
+          <div class="album-foot">
+            {album.releaseDate && <p>{album.releaseDatePrecision === "day" ? formatDate(album.releaseDate) : album.releaseDate.slice(0, 4)}</p>}
+            {album.label && <p>℗ {year ? `${year} ` : ""}{album.label}</p>}
+          </div>
+        )}
+      </section>
+
+      {more.length > 0 && (
+        <section class="section">
+          <div class="section-head">
+            <h2 class="section-title">Plus de {album.artist}</h2>
+            {artistLink && !artistLink.startsWith("http") && <a class="link-more" href={artistLink}>Voir l’artiste</a>}
+          </div>
+          <div class="card-grid">
+            {more.map((al) => (
+              <Card title={al.name} subtitle={al.year ?? "Album"} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.id ? `https://open.spotify.com/album/${al.id}` : null} plays={al.plays} minutes={al.minutes} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  </div>
+</AppShell>
+
+<script>
+  import { initEntityPage } from "../../lib/entity-page";
+  document.addEventListener("astro:page-load", initEntityPage);
+</script>

@@ -1,0 +1,59 @@
+---
+// Shelf card: square (or round, for artists) cover, title, subtitle, your
+// numbers for it, an optional rank badge and a round play button that
+// appears on hover and opens the item in Spotify.
+import Cover from "./Cover.astro";
+import PlaylistCover from "./PlaylistCover.astro";
+import Icon from "./Icon.astro";
+import { formatHours, formatNumber } from "../../lib/format";
+
+interface Props {
+  title: string;
+  subtitle?: string | null;
+  href?: string | null;
+  imageUrl?: string | null;
+  playlist?: { title: string; hue: number };
+  round?: boolean;
+  /** open.spotify.com link behind the play button. */
+  playUrl?: string | null;
+  /** Position in a ranking: 1–3 get the accent badge. */
+  rank?: number;
+  /** Your plays of it (30 s or more). */
+  plays?: number;
+  /** Your listening time on it, in minutes. */
+  minutes?: number;
+  /** A free-form stat line, used instead of plays/minutes. */
+  stat?: string | null;
+}
+const { title, subtitle, href, imageUrl, playlist, round = false, playUrl, rank, plays, minutes, stat } = Astro.props;
+const external = !!href && href.startsWith("http");
+const hasNumbers = plays != null || minutes != null;
+---
+<div class:list={["card", { "card-round": round }]}>
+  <div class="card-art">
+    {playlist ? <PlaylistCover title={playlist.title} hue={playlist.hue} /> : <Cover src={imageUrl} round={round} alt="" />}
+    {rank != null && <span class:list={["rank-badge", { top: rank <= 3 }]} aria-label={`Numéro ${rank}`}>{rank}</span>}
+    {playUrl && (
+      <a class="play-fab card-play" href={playUrl} target="_blank" rel="noopener" aria-label={`Écouter ${title} dans Spotify`}>
+        <Icon name="play" size={22} />
+      </a>
+    )}
+  </div>
+  <div class="card-title">
+    {href ? (
+      <a class="card-link" href={href} target={external ? "_blank" : undefined} rel={external ? "noopener" : undefined}>{title}</a>
+    ) : (
+      title
+    )}
+  </div>
+  {subtitle && <div class="card-sub">{subtitle}</div>}
+  {stat ? (
+    <div class="card-stat">{stat}</div>
+  ) : hasNumbers && (
+    <div class="card-stat">
+      {plays != null && <>{formatNumber(plays)} écoute{plays > 1 ? "s" : ""}</>}
+      {plays != null && minutes != null && <span class="sep"> · </span>}
+      {minutes != null && <span class="alt">{formatHours(minutes)}</span>}
+    </div>
+  )}
+</div>

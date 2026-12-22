@@ -1,0 +1,22 @@
+---
+// A cover image with a placeholder when Spotify gave us none yet.
+import Icon from "./Icon.astro";
+
+interface Props {
+  src?: string | null;
+  alt?: string;
+  round?: boolean;
+  size?: number | string;
+  class?: string;
+  eager?: boolean;
+}
+const { src, alt = "", round = false, size, class: className, eager = false } = Astro.props;
+const style = size !== undefined ? `--cover-size:${typeof size === "number" ? `${size}px` : size}` : undefined;
+---
+<div class:list={["cover", { round }, className]} style={style}>
+  {src ? (
+    <img src={src} alt={alt} crossorigin="anonymous" loading={eager ? "eager" : "lazy"} decoding="async" />
+  ) : (
+    <span class="cover-empty"><Icon name="note" size={20} /></span>
+  )}
+</div>

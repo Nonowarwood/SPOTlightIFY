@@ -1,0 +1,66 @@
+---
+// The last 53 weeks, one square per day (columns are weeks starting on
+// Monday), coloured by listening time with the same blue ramp. Days without
+// any play stay at the darkest step.
+import { formatDate, formatHours, formatNumber } from "../../lib/format";
+
+interface Props {
+  days: { date: string; minutes: number }[];
+  /** Last day shown, YYYY-MM-DD. */
+  end: string;
+  label: string;
+}
+const { days, end, label } = Astro.props;
+const DAY_MS = 86_400_000;
+const toTime = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+const toIso = (t: number) => new Date(t).toISOString().slice(0, 10);
+const byDate = new Map(days.map((d) => [d.date, d.minutes]));
+
+const endT = toTime(end);
+const endDow = (new Date(endT).getUTCDay() + 6) % 7; // 0 = Monday
+const startT = endT - endDow * DAY_MS - 52 * 7 * DAY_MS;
+const weeks: { date: string; minutes: number; out: boolean }[][] = [];
+for (let w = 0; w < 53; w++) {
+  const week = [];
+  for (let d = 0; d < 7; d++) {
+    const t = startT + (w * 7 + d) * DAY_MS;
+    const date = toIso(t);
+    week.push({ date, minutes: byDate.get(date) ?? 0, out: t > endT });
+  }
+  weeks.push(week);
+}
+
+const inRange = weeks.flat().filter((d) => !d.out);
+const played = inRange.filter((d) => d.minutes > 0);
+const sorted = played.map((d) => d.minutes).sort((a, b) => a - b);
+const cuts = [1, 2, 3, 4, 5, 6].map((k) => sorted[Math.floor((sorted.length * k) / 7)] ?? Infinity);
+const level = (v: number) => (v <= 0 ? 0 : 1 + cuts.filter((c) => v >= c).length);
+const best = played.reduce((a, b) => (b.minutes > a.minutes ? b : a), played[0] ?? { date: end, minutes: 0 });
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const monthLabels = weeks.flatMap((week, w) => {
+  const first = week.find((d) => d.date.endsWith("-01"));
+  if (!first || w > 51) return [];
+  return [{ w, text: MONTHS[Number(first.date.slice(5, 7)) - 1] }];
+});
+const summary = `${label}. ${played.length} jours d’écoute sur ${inRange.length}. Ta plus grosse journée : ${formatDate(best.date)}, ${formatHours(best.minutes)}.`;
+---
+<figure class="heat-figure">
+  <div class="cal-heat" role="img" aria-label={summary}>
+    <div class="cal-months" aria-hidden="true">
+      {monthLabels.map((m) => <span style={`grid-column:${m.w + 1}`}>{m.text}</span>)}
+    </div>
+    <div class="heat">
+      {weeks.flat().map((d) => (
+        <i class:list={{ out: d.out }} data-l={level(d.minutes)} data-tip={d.out ? undefined : `${formatDate(d.date)} · ${d.minutes > 0 ? formatHours(d.minutes) : "pas d’écoute"}`}></i>
+      ))}
+    </div>
+  </div>
+  <figcaption class="heat-caption">
+    <span><b>{formatNumber(played.length)}</b> jours d’écoute sur {formatNumber(inRange.length)} · ta plus grosse journée : <b>{formatDate(best.date)}</b>, {formatHours(best.minutes)}</span>
+    <span class="heat-legend" aria-hidden="true">Moins {[0, 1, 2, 3, 4, 5, 6, 7].map((l) => <i class="heat-swatch" data-l={l}></i>)} Plus</span>
+  </figcaption>
+</figure>
+
+<script>
+  import "../../lib/chart-tip";
+</script>

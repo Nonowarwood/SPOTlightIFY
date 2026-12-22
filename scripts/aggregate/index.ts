@@ -21,7 +21,10 @@ import { buildSound } from "./sound.ts";
 import { buildRecords } from "./records.ts";
 import { buildRecentPlays } from "./recent-plays.ts";
 import { buildCatalogDetails } from "./catalog-details.ts";
-import type { MetaData } from "../../src/lib/data-types.ts";
+import { buildPlaylists } from "./playlists.ts";
+import { buildPeriods } from "./periods.ts";
+import { buildEntityPages } from "./entity-pages.ts";
+import type { MetaData, ProfileData } from "../../src/lib/data-types.ts";
 
 const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB — a legitimate aggregate file should never get near this
 
@@ -48,7 +51,7 @@ async function main() {
 
   await mkdir(outDir, { recursive: true });
 
-  const { plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache } = await parseRawData(dataRoot);
+  const { profile, plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache } = await parseRawData(dataRoot);
   console.log(`Loaded ${plays.length} deduplicated plays.`);
 
   const overview = buildOverview(plays, { artistImageCache, albumImageCache });
@@ -59,6 +62,13 @@ async function main() {
   const sound = await buildSound(dataRoot, plays);
   const records = buildRecords(plays, albumImageCache);
   const recentPlays = buildRecentPlays(plays, albumImageCache);
+  const playlists = buildPlaylists(plays, albumImageCache);
+  const periods = buildPeriods(plays);
+  const entityPages = buildEntityPages(
+    plays,
+    { artistImageCache, albumImageCache, albumDetailsCache, genreCache },
+    { overview, artists, playlists, recentPlays },
+  );
   const catalogDetails = buildCatalogDetails(overview, artists, records, recentPlays, albumDetailsCache, genreCache);
 
   await writeJson(`${outDir}/overview.json`, overview);
@@ -73,6 +83,15 @@ async function main() {
   await writeJson(`${outDir}/records.json`, records);
   await writeJson(`${outDir}/recent-plays.json`, recentPlays);
   await writeJson(`${outDir}/catalog-details.json`, catalogDetails);
+  await writeJson(`${outDir}/playlists.json`, playlists);
+  await writeJson(`${outDir}/periods.json`, periods);
+  // Public Spotify profile fields only (they're visible on Spotify anyway).
+  const profileData: ProfileData = profile
+    ? { displayName: profile.displayName, imageUrl: profile.imageUrl, followers: profile.followers, url: profile.url }
+    : { displayName: null, imageUrl: null, followers: null, url: null };
+  await writeJson(`${outDir}/profile.json`, profileData);
+  await writeJson(`${outDir}/artist-pages.json`, entityPages.artists);
+  await writeJson(`${outDir}/album-pages.json`, entityPages.albums);
 
   const meta: MetaData = {
     generatedAt: new Date().toISOString(),

@@ -10,6 +10,8 @@ export interface RankedItem {
   name: string;
   sublabel?: string;
   minutes: number;
+  /** Plays of 30 s or more. */
+  plays?: number;
   imageUrl?: string | null;
   /** open.spotify.com link for this track/artist/album, when its id is known. */
   spotifyUrl?: string | null;
@@ -142,6 +144,14 @@ export interface MetaData {
  *  individual plays (title/artist/cover only), a conscious, narrow exception
  *  to the aggregate-only rule at the top of this file. */
 export interface RecentPlaysData {
+  /** Distinct albums, most recently played first (no timestamps). */
+  albums: {
+    name: string;
+    sublabel: string;
+    imageUrl: string | null;
+    spotifyUrl: string | null;
+    id: string | null;
+  }[];
   items: {
     name: string;
     sublabel: string;
@@ -193,4 +203,142 @@ export interface NowPlayingData {
   albumArt?: string | null;
   progressMs?: number;
   durationMs?: number;
+  trackUrl?: string | null;
+  albumId?: string | null;
+}
+
+/** One row of a generated playlist (see scripts/aggregate/playlists.ts). */
+export interface PlaylistTrack {
+  name: string;
+  artist: string;
+  artistId: string | null;
+  album: string;
+  albumId: string | null;
+  imageUrl: string | null;
+  spotifyUrl: string | null;
+  durationMs: number;
+  /** Plays of 30 s or more, Spotify's own threshold for a stream. */
+  plays: number;
+  minutes: number;
+}
+
+export interface Playlist {
+  slug: string;
+  title: string;
+  description: string;
+  /** Hue (0–360) of the generated cover and the page header. */
+  hue: number;
+  tracks: PlaylistTrack[];
+  totalDurationMs: number;
+}
+
+export interface PlaylistsData {
+  playlists: Playlist[];
+}
+
+/** One entry of /search-index.json (src/pages/search-index.json.ts). */
+export interface SearchEntry {
+  kind: "playlist" | "artist" | "album" | "track";
+  name: string;
+  sub: string;
+  image: string | null;
+  href: string | null;
+  /** Generated playlist covers have no image, only a hue. */
+  hue?: number;
+}
+
+export type PeriodKey = "last7d" | "last30d" | "last365d" | "allTime";
+
+/** Headline numbers of one period (scripts/aggregate/periods.ts). */
+export interface PeriodStats {
+  key: PeriodKey;
+  minutes: number;
+  plays: number;
+  tracks: number;
+  artists: number;
+  albums: number;
+  /** Artists played for the very first time in this period. */
+  newArtists: number;
+  listeningDays: number;
+  spanDays: number;
+  minutesPerDay: number;
+  /** Minutes in the equal period just before (null for all time). */
+  previousMinutes: number | null;
+  deltaPct: number | null;
+  /** First day of the history (all time only). */
+  since: string | null;
+}
+
+export interface PeriodsData {
+  periods: Record<PeriodKey, PeriodStats>;
+}
+
+/** A track on an artist page. */
+export interface EntityTrack {
+  name: string;
+  albumId: string | null;
+  albumName: string;
+  imageUrl: string | null;
+  spotifyUrl: string | null;
+  durationMs: number;
+  plays: number;
+  minutes: number;
+}
+
+export interface ArtistPage {
+  id: string;
+  name: string;
+  imageUrl: string | null;
+  genres: string[];
+  spotifyUrl: string;
+  /** Rank among all your artists, by listening time. */
+  rank: number;
+  plays: number;
+  minutes: number;
+  /** Share of your total listening time (0–1). */
+  share: number;
+  trackCount: number;
+  albumCount: number;
+  /** "2023-08" */
+  firstMonth: string;
+  /** Last 24 months, oldest first. */
+  monthly: { month: string; minutes: number }[];
+  topTracks: EntityTrack[];
+  albums: { id: string | null; name: string; imageUrl: string | null; year: string | null; plays: number; minutes: number }[];
+}
+
+export interface ArtistPagesData {
+  artists: ArtistPage[];
+}
+
+export interface AlbumPage {
+  id: string;
+  name: string;
+  artist: string;
+  artistId: string | null;
+  imageUrl: string | null;
+  spotifyUrl: string;
+  releaseDate: string | null;
+  releaseDatePrecision: string | null;
+  label: string | null;
+  totalTracks: number;
+  rank: number;
+  plays: number;
+  minutes: number;
+  firstMonth: string;
+  tracksPlayed: number;
+  tracks: { id: string | null; name: string; trackNumber: number; durationMs: number; plays: number; minutes: number; spotifyUrl: string | null }[];
+}
+
+export interface AlbumPagesData {
+  albums: AlbumPage[];
+}
+
+/** The Spotify profile shown top right and on /profil/ (all null until
+ *  spotlightify-data has fetched it once). */
+export interface ProfileData {
+  displayName: string | null;
+  imageUrl: string | null;
+  followers: number | null;
+  url: string | null;
 }

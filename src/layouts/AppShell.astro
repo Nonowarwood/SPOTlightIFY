@@ -1,0 +1,89 @@
+---
+// Spotify-style desktop shell over the original animated blue wave: top
+// bar, library on the left, the page in the main panel, player bar at the
+// bottom. Shell parts are persisted by the client router, so the player
+// keeps running while you browse.
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/sora";
+import "../styles/app.css";
+import { ClientRouter } from "astro:transitions";
+import TopBar from "../components/app/TopBar.astro";
+import Library from "../components/app/Library.astro";
+import PlayerBar from "../components/app/PlayerBar.astro";
+import Icon from "../components/app/Icon.astro";
+
+interface Props {
+  title?: string;
+  /** Header colour of the page, also used by the sticky mini-header. */
+  tint?: string;
+}
+const { title, tint } = Astro.props;
+const pageTitle = title ? `${title} · SPOTlightIFY` : "SPOTlightIFY";
+const path = Astro.url.pathname;
+---
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#061226" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://i.scdn.co" crossorigin />
+    <title>{pageTitle}</title>
+    <script is:inline>
+      // Paramètres are stored per browser; apply them before first paint,
+      // and again after each client-side navigation (the router resets the
+      // <html> attributes to the new page's). The background video is
+      // paused when it's switched off or when motion is reduced.
+      (function () {
+        function apply() {
+          var prefs = {};
+          try { prefs = JSON.parse(localStorage.getItem("spotlightify:prefs") || "{}"); } catch (e) {}
+          var html = document.documentElement;
+          if (prefs.accent && prefs.accent !== "ciel") html.dataset.accent = prefs.accent;
+          else delete html.dataset.accent;
+          if (prefs.bg === false) html.dataset.bg = "off";
+          else delete html.dataset.bg;
+          var video = document.querySelector(".backdrop video");
+          if (!video) return;
+          var still = prefs.bg === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (still) video.pause();
+          else if (video.paused) video.play().catch(function () {});
+        }
+        apply();
+        if (!window.__prefsHooked) {
+          window.__prefsHooked = true;
+          window.__applyPrefs = apply;
+          document.addEventListener("DOMContentLoaded", apply);
+          document.addEventListener("astro:after-swap", apply);
+        }
+      })();
+    </script>
+    <ClientRouter fallback="swap" />
+  </head>
+  <body>
+    <div class="backdrop" aria-hidden="true" transition:persist="backdrop">
+      <video autoplay muted loop playsinline preload="auto" poster="/bg-poster.jpg">
+        <source src="/bg.mp4" type="video/mp4" />
+      </video>
+    </div>
+    <div class="app">
+      <TopBar />
+      <Library />
+      <main class="main" style={tint ? `--tint:${tint}` : undefined}>
+        <div class="main-scroll" data-main-scroll>
+          <slot />
+          <footer class="page-foot">
+            Données d’écoute, pochettes et photos fournies par Spotify. SPOTlightIFY est un projet perso, sans lien avec Spotify.
+          </footer>
+        </div>
+      </main>
+      <PlayerBar />
+      <nav class="tabbar" aria-label="Navigation">
+        <a href="/" aria-current={path === "/" ? "page" : undefined}><Icon name="home" /> Accueil</a>
+        <a href="/playlist/top-de-l-annee/" aria-current={path.startsWith("/playlist/") ? "page" : undefined}><Icon name="library" /> Playlists</a>
+        <a href="/profil/" aria-current={path.startsWith("/profil") || path.startsWith("/parametres") ? "page" : undefined}><Icon name="person" /> Profil</a>
+      </nav>
+    </div>
+  </body>
+</html>

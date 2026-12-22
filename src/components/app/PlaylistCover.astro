@@ -1,0 +1,27 @@
+---
+// Generated cover for SPOTlightIFY's own playlists: a gradient in the
+// playlist's hue, the site's mark in white, and the title in large type.
+// Text scales with the cover (container query units), so one component
+// serves every size, from the 48 px library row to the 232 px page header.
+import Logo from "./Logo.astro";
+
+interface Props {
+  title: string;
+  hue: number;
+  size?: number | string;
+  class?: string;
+}
+const { title, hue, size, class: className } = Astro.props;
+// "Top 50 du mois" → big "Top 50", small "du mois"; "Cette semaine" stays whole.
+const match = title.match(/^(Top \d+)\s+(.*)$/);
+const big = match ? match[1] : title;
+const small = match ? match[2] : "";
+const sizeVar = size !== undefined ? `--cover-size:${typeof size === "number" ? `${size}px` : size};` : "";
+---
+<div class:list={["cover", "playlist-cover", className]} style={`${sizeVar}--hue:${hue}`} aria-hidden="true">
+  <Logo mono class="playlist-cover-logo" />
+  <span class="playlist-cover-text">
+    <span class="playlist-cover-big">{big}</span>
+    {small && <span class="playlist-cover-small">{small}</span>}
+  </span>
+</div>

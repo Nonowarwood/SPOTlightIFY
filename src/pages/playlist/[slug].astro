@@ -1,0 +1,81 @@
+---
+// A generated playlist, laid out like a Spotify playlist page: tinted
+// header, big play button, then the tracklist with your play counts where
+// Spotify shows the date added.
+import AppShell from "../../layouts/AppShell.astro";
+import PlaylistCover from "../../components/app/PlaylistCover.astro";
+import Icon from "../../components/app/Icon.astro";
+import Logo from "../../components/app/Logo.astro";
+import Tracklist from "../../components/app/Tracklist.astro";
+import { albumHref, artistHref, playlists } from "../../lib/app-data";
+import { formatHours, formatNumber, formatTotal } from "../../lib/format";
+import type { Playlist } from "../../lib/data-types";
+
+export function getStaticPaths() {
+  return playlists.map((playlist) => ({ params: { slug: playlist.slug }, props: { playlist } }));
+}
+
+const { playlist } = Astro.props as { playlist: Playlist };
+const { title, description, hue, tracks, totalDurationMs } = playlist;
+const tint = `hsl(${hue} 52% 36%)`;
+const first = tracks[0];
+const totalPlays = tracks.reduce((sum, t) => sum + t.plays, 0);
+const totalMinutes = tracks.reduce((sum, t) => sum + t.minutes, 0);
+const rows = tracks.map((t) => ({
+  name: t.name,
+  href: t.spotifyUrl,
+  sub: t.artist,
+  subHref: artistHref(t.artistId, t.artist),
+  imageUrl: t.imageUrl,
+  album: t.album,
+  albumHref: albumHref(t.albumId),
+  durationMs: t.durationMs,
+  plays: t.plays,
+}));
+---
+<AppShell title={title} tint={tint}>
+  <div class="entity" data-entity>
+  <div class="sticky-head" data-sticky-head aria-hidden="true">
+    {first?.spotifyUrl && (
+      <a class="play-fab" href={first.spotifyUrl} target="_blank" rel="noopener" tabindex="-1"><Icon name="play" size={20} /></a>
+    )}
+    <span class="sticky-title">{title}</span>
+  </div>
+
+  <header class="hero" data-hero>
+    <PlaylistCover title={title} hue={hue} class="hero-cover" />
+    <div class="hero-text">
+      <span class="hero-kind">Playlist</span>
+      <h1 class="hero-title">{title}</h1>
+      <p class="hero-desc">{description}</p>
+      <p class="hero-meta">
+        <Logo size={24} />
+        <b>SPOTlightIFY</b>
+        <span>· {tracks.length} titres, {formatTotal(totalDurationMs)}</span>
+        {totalPlays > 0 && <span class="hero-stat">· <b>{formatNumber(totalPlays)}</b> écoutes, {formatHours(totalMinutes)} d’écoute</span>}
+      </p>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="action-bar">
+      {first?.spotifyUrl && (
+        <a class="play-fab big" href={first.spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${first.name}, premier titre de la playlist, dans Spotify`}>
+          <Icon name="play" size={28} />
+        </a>
+      )}
+    </div>
+
+    {tracks.length === 0 ? (
+      <p class="empty-note">Pas encore d’écoute sur cette période.</p>
+    ) : (
+      <Tracklist rows={rows} label={title} />
+    )}
+  </div>
+  </div>
+</AppShell>
+
+<script>
+  import { initEntityPage } from "../../lib/entity-page";
+  document.addEventListener("astro:page-load", initEntityPage);
+</script>

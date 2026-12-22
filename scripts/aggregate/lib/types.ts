@@ -86,3 +86,11 @@ export interface TopSnapshotRaw {
 export function effectiveMsPlayed(record: RawPlay): number {
   return record.ms_played ?? record.track_duration_ms;
 }
+
+/** Spotify's own threshold for counting a stream: 30 s or more. Shorter
+ *  plays still add their minutes, they just aren't an "écoute". */
+export const COUNTED_PLAY_MS = 30_000;
+
+export function isCountedPlay(record: RawPlay): boolean {
+  return effectiveMsPlayed(record) >= COUNTED_PLAY_MS;
+}

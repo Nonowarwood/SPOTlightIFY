@@ -1,0 +1,88 @@
+---
+// Left panel: the generated playlists, then the artists and albums you play
+// most, with Spotify's filter chips on top. Persisted across navigations.
+import Cover from "./Cover.astro";
+import PlaylistCover from "./PlaylistCover.astro";
+import Icon from "./Icon.astro";
+import { albumHref, artistHref, artists, findAlbum, overview, playlists, playlistHref } from "../../lib/app-data";
+import { formatPlays } from "../../lib/format";
+
+const ext = (href: string | null) => (href?.startsWith("http") ? { target: "_blank", rel: "noopener" } : {});
+
+const topArtists = artists.windows.allTime.slice(0, 30);
+const topAlbums = overview.windows.allTime.topAlbums;
+---
+<aside class="library" aria-label="Bibliothèque" transition:persist="library">
+  <header class="library-head">
+    <h2 class="library-title"><Icon name="library" /> Bibliothèque</h2>
+    <div class="chips" role="group" aria-label="Filtrer la bibliothèque">
+      <button class="chip" type="button" data-filter="playlist" aria-pressed="false">Playlists</button>
+      <button class="chip" type="button" data-filter="artist" aria-pressed="false">Artistes</button>
+      <button class="chip" type="button" data-filter="album" aria-pressed="false">Albums</button>
+    </div>
+  </header>
+  <ul class="library-list">
+    {playlists.map((p) => (
+      <li data-kind="playlist">
+        <a class="lib-item" href={playlistHref(p.slug)}>
+          <PlaylistCover title={p.title} hue={p.hue} size={48} />
+          <span class="lib-text">
+            <span class="lib-name">{p.title}</span>
+            <span class="lib-sub">Playlist · {p.tracks.length} titres</span>
+          </span>
+        </a>
+      </li>
+    ))}
+    {topArtists.map((a) => {
+      const href = artistHref(a.id, a.name) ?? a.spotifyUrl;
+      return (
+      <li data-kind="artist">
+        <a class="lib-item" href={href ?? undefined} {...ext(href)}>
+          <Cover src={a.imageUrl} round size={48} />
+          <span class="lib-text">
+            <span class="lib-name">{a.name}</span>
+            <span class="lib-sub">Artiste · {formatPlays(a.plays)}</span>
+          </span>
+        </a>
+      </li>
+      );
+    })}
+    {topAlbums.map((al) => {
+      const href = albumHref(al.id) ?? al.spotifyUrl ?? null;
+      const page = findAlbum(al.id);
+      return (
+      <li data-kind="album">
+        <a class="lib-item" href={href ?? undefined} {...ext(href)}>
+          <Cover src={al.imageUrl} size={48} />
+          <span class="lib-text">
+            <span class="lib-name">{al.name}</span>
+            <span class="lib-sub">Album · {al.sublabel}{page ? ` · ${formatPlays(page.plays)}` : ""}</span>
+          </span>
+        </a>
+      </li>
+      );
+    })}
+  </ul>
+</aside>
+
+<script>
+  // Runs once: the panel is persisted, so its listeners survive navigation.
+  const library = document.querySelector<HTMLElement>(".library")!;
+  const chips = [...library.querySelectorAll<HTMLButtonElement>(".chip")];
+  for (const chip of chips) {
+    chip.addEventListener("click", () => {
+      const on = chip.getAttribute("aria-pressed") !== "true";
+      for (const c of chips) c.setAttribute("aria-pressed", String(c === chip && on));
+      library.dataset.filter = on ? chip.dataset.filter : "";
+    });
+  }
+
+  function markCurrent() {
+    for (const a of library.querySelectorAll<HTMLAnchorElement>(".lib-item")) {
+      const here = a.host === location.host && a.pathname === location.pathname;
+      if (here) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+  }
+  document.addEventListener("astro:page-load", markCurrent);
+</script>

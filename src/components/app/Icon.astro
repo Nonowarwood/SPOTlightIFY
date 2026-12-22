@@ -1,0 +1,37 @@
+---
+// Small hand-drawn icon set (24×24, currentColor) for the Spotify-style UI.
+// Deliberately our own drawings, not Spotify's icon font.
+interface Props {
+  name: "home" | "search" | "library" | "play" | "clock" | "external" | "note" | "back" | "forward" | "close" | "person";
+  size?: number;
+  class?: string;
+}
+const { name, size = 24, class: className } = Astro.props;
+---
+<svg class={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  {name === "home" && (
+    <path fill="currentColor" d="M12 2.6 2.5 10.2V21a1 1 0 0 0 1 1h6v-6.5h5V22h6a1 1 0 0 0 1-1V10.2L12 2.6Zm7.5 17.4h-3v-6.5h-9V20h-3v-8.8L12 5.2l7.5 6V20Z" />
+  )}
+  {name === "search" && (
+    <path fill="currentColor" d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.8 4.8-1.4 1.4-4.8-4.8A7.5 7.5 0 1 1 10.5 3Zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z" />
+  )}
+  {name === "library" && (
+    <path fill="currentColor" d="M4 3h2v18H4V3Zm5 0h2v18H9V3Zm4.6.9 1.9-.6 5.6 17.1-1.9.6L13.6 3.9Z" />
+  )}
+  {name === "play" && <path fill="currentColor" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.3-7.8a.8.8 0 0 0 0-1.4L8.2 3.5a.8.8 0 0 0-1.2.7Z" />}
+  {name === "clock" && (
+    <path fill="currentColor" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm1 3v4.6l3.2 3.2-1.4 1.4-3.8-3.8V7h2Z" />
+  )}
+  {name === "external" && (
+    <path fill="currentColor" d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14V3ZM5 6h6v2H6v10h10v-5h2v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z" />
+  )}
+  {name === "note" && (
+    <path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.8V5.2l12-2.4v12.7a3 3 0 1 1-2-2.8V7.7l-8 1.6v9.2Zm0-11.2 8-1.6V5.3l-8 1.6v.4Z" />
+  )}
+  {name === "back" && <path fill="currentColor" d="m15.4 4.6 1.4 1.4-6 6 6 6-1.4 1.4L8 12l7.4-7.4Z" />}
+  {name === "forward" && <path fill="currentColor" d="m8.6 4.6-1.4 1.4 6 6-6 6 1.4 1.4L16 12 8.6 4.6Z" />}
+  {name === "close" && <path fill="currentColor" d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4 6.4 5Z" />}
+  {name === "person" && (
+    <path fill="currentColor" d="M12 3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm0 8.5c4.1 0 7.5 2.4 7.5 6.5v1h-15v-1c0-4.1 3.4-6.5 7.5-6.5Zm0 2c-2.6 0-4.8 1.2-5.4 3.5h10.8c-.6-2.3-2.8-3.5-5.4-3.5Z" />
+  )}
+</svg>

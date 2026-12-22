@@ -1,0 +1,69 @@
+---
+// Minutes per month as bars, the peak month in amber with its value written
+// above it. Each month is a full-height column, so the hover target is the
+// whole column, not just the bar. "Voir les chiffres" opens the same data
+// as a table.
+import { formatHours, formatMonth } from "../../lib/format";
+
+interface Props {
+  data: { month: string; minutes: number }[];
+  label: string;
+  height?: number;
+}
+const { data, label, height = 160 } = Astro.props;
+const n = Math.max(1, data.length);
+const max = Math.max(1, ...data.map((d) => d.minutes));
+const peakIndex = data.reduce((best, d, i) => (d.minutes > (data[best]?.minutes ?? -1) ? i : best), 0);
+const peak = data[peakIndex];
+const center = (i: number) => ((i + 0.5) / n) * 100;
+
+// Axis: each January shows its year; short series show every 3rd month.
+const axis = data.flatMap((d, i) => {
+  if (n > 18) return d.month.endsWith("-01") ? [{ i, text: d.month.slice(0, 4) }] : [];
+  if (n > 10) return i % 3 === 0 ? [{ i, text: formatMonth(d.month) }] : [];
+  return [{ i, text: formatMonth(d.month) }];
+});
+const summary =
+  peak && peak.minutes > 0
+    ? `${label}. Mois le plus fort : ${formatMonth(peak.month, true)}, ${formatHours(peak.minutes)}.`
+    : label;
+---
+<figure class="mbars">
+  <div class="mbars-plot" style={`height:${height}px`} role="img" aria-label={summary}>
+    {data.map((d, i) => (
+      <span class="mbars-col" data-tip={`${formatMonth(d.month, true)} · ${formatHours(d.minutes)}`}>
+        <span
+          class:list={["mbars-bar", { peak: i === peakIndex && d.minutes > 0 }]}
+          style={`height:${d.minutes > 0 ? Math.max(1.5, (d.minutes / max) * 100) : 0}%`}
+        ></span>
+      </span>
+    ))}
+    {peak && peak.minutes > 0 && (
+      <span
+        class:list={["mbars-peak", { left: peakIndex < n * 0.12, right: peakIndex > n * 0.88 }]}
+        style={`left:${center(peakIndex)}%;bottom:${(peak.minutes / max) * 100}%`}
+        aria-hidden="true"
+      >{formatHours(peak.minutes)}</span>
+    )}
+  </div>
+  <div class="mbars-axis" aria-hidden="true">
+    {axis.map((a) => <span style={`left:${center(a.i)}%`}>{a.text}</span>)}
+  </div>
+  <details class="chart-table">
+    <summary>Voir les chiffres</summary>
+    <div class="chart-table-scroll">
+    <table>
+      <thead><tr><th scope="col">Mois</th><th scope="col">Temps d’écoute</th></tr></thead>
+      <tbody>
+        {[...data].reverse().map((d) => (
+          <tr><td>{formatMonth(d.month, true)}</td><td>{formatHours(d.minutes)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+    </div>
+  </details>
+</figure>
+
+<script>
+  import "../../lib/chart-tip";
+</script>

@@ -1,0 +1,165 @@
+---
+// Global top bar, as in Spotify's desktop app: logo and history arrows on
+// the left, home button + search in the centre, profile on the right.
+// The avatar and name come from the Spotify profile synced every day.
+import Icon from "./Icon.astro";
+import Logo from "./Logo.astro";
+import { profile } from "../../lib/app-data";
+
+const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
+---
+<header class="topbar" transition:persist="topbar">
+  <div class="topbar-left">
+    <a class="brand" href="/" aria-label="SPOTlightIFY, accueil">
+      <Logo size={32} wordmark />
+    </a>
+    <div class="history">
+      <button class="round-btn small" type="button" data-history="back" aria-label="Précédent"><Icon name="back" size={20} /></button>
+      <button class="round-btn small" type="button" data-history="forward" aria-label="Suivant"><Icon name="forward" size={20} /></button>
+    </div>
+  </div>
+
+  <div class="topbar-center">
+    <a class="round-btn home-btn" href="/" aria-label="Accueil"><Icon name="home" /></a>
+    <div class="search" role="search">
+      <Icon name="search" class="search-icon" />
+      <input
+        class="search-input"
+        type="search"
+        placeholder="Chercher dans tes écoutes"
+        aria-label="Chercher un artiste, un album, un titre"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="search-clear" type="button" aria-label="Effacer" hidden><Icon name="close" size={20} /></button>
+      <div class="search-results" role="listbox" hidden></div>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <div class="profile">
+      <button class="profile-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label={profile.displayName ? `Profil de ${profile.displayName}` : "Ton profil"}>
+        <span class="avatar">
+          {profile.imageUrl ? <img src={profile.imageUrl} alt="" /> : initial ?? <Icon name="person" size={18} />}
+        </span>
+      </button>
+      <div class="menu" role="menu" hidden>
+        <a role="menuitem" href="/profil/">Profil</a>
+        <a role="menuitem" href="/parametres/">Paramètres</a>
+        {profile.url && (
+          <>
+            <hr />
+            <a role="menuitem" href={profile.url} target="_blank" rel="noopener">Mon profil Spotify <Icon name="external" size={16} /></a>
+          </>
+        )}
+      </div>
+    </div>
+  </div>
+</header>
+
+<script>
+  import type { SearchEntry } from "../../lib/data-types";
+
+  document.querySelector('[data-history="back"]')?.addEventListener("click", () => history.back());
+  document.querySelector('[data-history="forward"]')?.addEventListener("click", () => history.forward());
+
+  const input = document.querySelector<HTMLInputElement>(".search-input")!;
+  const clear = document.querySelector<HTMLButtonElement>(".search-clear")!;
+  const panel = document.querySelector<HTMLElement>(".search-results")!;
+  let index: Promise<SearchEntry[]> | null = null;
+
+  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const LABELS: Record<SearchEntry["kind"], string> = { playlist: "Playlists", artist: "Artistes", album: "Albums", track: "Titres" };
+  const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+  function load() {
+    index ??= fetch("/search-index.json").then((r) => r.json() as Promise<SearchEntry[]>);
+    return index;
+  }
+
+  function art(e: SearchEntry): string {
+    if (e.kind === "playlist") return `<span class="cover playlist-cover" style="--cover-size:40px;--hue:${e.hue}"></span>`;
+    const round = e.kind === "artist" ? " round" : "";
+    return e.image
+      ? `<span class="cover${round}" style="--cover-size:40px"><img src="${escape(e.image)}" alt="" loading="lazy"></span>`
+      : `<span class="cover${round}" style="--cover-size:40px"><span class="cover-empty"></span></span>`;
+  }
+
+  async function render() {
+    const q = fold(input.value.trim());
+    clear.hidden = q === "";
+    if (!q) {
+      panel.hidden = true;
+      return;
+    }
+    const entries = await load();
+    const groups = new Map<SearchEntry["kind"], SearchEntry[]>();
+    for (const e of entries) {
+      if (!fold(`${e.name} ${e.sub}`).includes(q)) continue;
+      const list = groups.get(e.kind) ?? [];
+      if (list.length < 4) list.push(e);
+      groups.set(e.kind, list);
+    }
+    if (groups.size === 0) {
+      panel.innerHTML = `<p class="search-empty">Rien trouvé pour « ${escape(input.value.trim())} » dans tes écoutes.</p>`;
+    } else {
+      panel.innerHTML = [...groups]
+        .map(
+          ([kind, list]) =>
+            `<p class="search-group">${LABELS[kind]}</p>` +
+            list
+              .map((e) => {
+                const external = e.href?.startsWith("http");
+                return `<a class="search-hit" role="option" href="${escape(e.href ?? "#")}"${external ? ' target="_blank" rel="noopener"' : ""}>${art(e)}<span class="lib-text"><span class="lib-name">${escape(e.name)}</span><span class="lib-sub">${escape(e.sub)}</span></span></a>`;
+              })
+              .join(""),
+        )
+        .join("");
+    }
+    panel.hidden = false;
+  }
+
+  input.addEventListener("focus", () => {
+    load();
+    if (input.value) render();
+  });
+  input.addEventListener("input", render);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      input.value = "";
+      render();
+      input.blur();
+    }
+  });
+  clear.addEventListener("click", () => {
+    input.value = "";
+    render();
+    input.focus();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!(e.target as Element).closest(".search")) panel.hidden = true;
+  });
+  document.addEventListener("astro:after-swap", () => (panel.hidden = true));
+
+  // Profile menu: opens on click, closes on outside click, Escape or navigation.
+  const profileBtn = document.querySelector<HTMLButtonElement>(".profile-btn")!;
+  const menu = document.querySelector<HTMLElement>(".profile .menu")!;
+  const setMenu = (open: boolean) => {
+    menu.hidden = !open;
+    profileBtn.setAttribute("aria-expanded", String(open));
+  };
+  profileBtn.addEventListener("click", () => setMenu(menu.hidden !== false));
+  document.addEventListener("pointerdown", (e) => {
+    if (!(e.target as Element).closest(".profile")) setMenu(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.hidden) {
+      setMenu(false);
+      profileBtn.focus();
+    }
+  });
+  menu.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("a")) setMenu(false);
+  });
+  document.addEventListener("astro:after-swap", () => setMenu(false));
+</script>

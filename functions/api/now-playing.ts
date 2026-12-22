@@ -20,6 +20,9 @@ interface NowPlayingResponse {
   albumArt?: string | null;
   progressMs?: number;
   durationMs?: number;
+  /** open.spotify.com link, for the player bar's "Ouvrir dans Spotify". */
+  trackUrl?: string | null;
+  albumId?: string | null;
 }
 
 const NOT_PLAYING: NowPlayingResponse = { isPlaying: false };
@@ -55,8 +58,9 @@ interface SpotifyCurrentlyPlaying {
   item?: {
     name?: string;
     duration_ms?: number;
+    external_urls?: { spotify?: string };
     artists?: { name: string }[];
-    album?: { name?: string; images?: { url: string }[] };
+    album?: { id?: string; name?: string; images?: { url: string }[] };
   } | null;
 }
 
@@ -82,5 +86,7 @@ export const onRequestGet = async (context: { env: Env }): Promise<Response> => 
     albumArt: data.item.album?.images?.[0]?.url ?? null,
     progressMs: data.progress_ms ?? 0,
     durationMs: data.item.duration_ms ?? 0,
+    trackUrl: data.item.external_urls?.spotify ?? null,
+    albumId: data.item.album?.id ?? null,
   });
 };

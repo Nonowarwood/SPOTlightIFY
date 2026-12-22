@@ -42,8 +42,6 @@ jobs:
         run: npm run aggregate -- --input data-source --output public/data
 
       - name: Build site
-        env:
-          PUBLIC_PASSPHRASE_HASH: ${{ secrets.PUBLIC_PASSPHRASE_HASH }}
         run: npm run build
 
       # cloudflare/pages-action was removed from GitHub (builds failed from

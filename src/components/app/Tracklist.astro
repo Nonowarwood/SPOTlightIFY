@@ -1,0 +1,123 @@
+---
+// Spotify-style tracklist with your numbers: where Spotify shows "date
+// added" or monthly plays, each row shows your plays of the track, with a
+// bar relative to the most played row. Artist and album links go to the
+// site's own pages; the title and the play button open the track in Spotify.
+import Cover from "./Cover.astro";
+import Icon from "./Icon.astro";
+import { formatNumber, formatTrackTime } from "../../lib/format";
+
+export interface TracklistRow {
+  name: string;
+  /** open.spotify.com track link. */
+  href?: string | null;
+  sub?: string | null;
+  subHref?: string | null;
+  imageUrl?: string | null;
+  album?: string | null;
+  albumHref?: string | null;
+  durationMs?: number | null;
+  plays: number;
+  /** Shown instead of the row's position (track number on album pages). */
+  index?: number;
+  /** Greys the row out (tracks you never played). */
+  dim?: boolean;
+}
+
+interface Props {
+  rows: TracklistRow[];
+  label: string;
+  /** Album column (playlists); off on artist and album pages. */
+  album?: boolean;
+  /** Small cover before each title. */
+  covers?: boolean;
+  /** Column header row. */
+  head?: boolean;
+  /** Rows past this number start hidden behind "Afficher plus". */
+  collapseAfter?: number;
+}
+const { rows, label, album = true, covers = true, head = true, collapseAfter } = Astro.props;
+const max = Math.max(1, ...rows.map((r) => r.plays));
+const isExternal = (href?: string | null) => !!href && href.startsWith("http");
+const hiddenCount = collapseAfter != null ? Math.max(0, rows.length - collapseAfter) : 0;
+---
+<div class:list={["tracklist", { "no-album": !album, plain: !head }]} role="table" aria-label={label}>
+  {head && (
+    <div class="tl-row tl-head" role="row">
+      <span role="columnheader" class="tl-idx">#</span>
+      <span role="columnheader">Titre</span>
+      {album && <span role="columnheader" class="tl-album">Album</span>}
+      <span role="columnheader" class="tl-plays">Tes écoutes</span>
+      <span role="columnheader" class="tl-time" aria-label="Durée"><Icon name="clock" size={16} /></span>
+    </div>
+  )}
+  {rows.map((row, i) => (
+    <div
+      class:list={["tl-row", { dim: row.dim, "tl-more": collapseAfter != null && i >= collapseAfter }]}
+      role="row"
+      hidden={collapseAfter != null && i >= collapseAfter ? true : undefined}
+    >
+      <span role="cell" class="tl-idx">
+        <span class="tl-num">{row.index ?? i + 1}</span>
+        {row.href && (
+          <a class="tl-play" href={row.href} target="_blank" rel="noopener" aria-label={`Écouter ${row.name} dans Spotify`}>
+            <Icon name="play" size={16} />
+          </a>
+        )}
+      </span>
+      <span role="cell" class="tl-title">
+        {covers && <Cover src={row.imageUrl} size={40} />}
+        <span class="tl-text">
+          {row.href ? (
+            <a class="tl-name" href={row.href} target="_blank" rel="noopener">{row.name}</a>
+          ) : (
+            <span class="tl-name">{row.name}</span>
+          )}
+          {row.sub && (
+            <span class="tl-artist">
+              {row.subHref ? (
+                <a href={row.subHref} target={isExternal(row.subHref) ? "_blank" : undefined} rel={isExternal(row.subHref) ? "noopener" : undefined}>{row.sub}</a>
+              ) : (
+                row.sub
+              )}
+            </span>
+          )}
+        </span>
+      </span>
+      {album && (
+        <span role="cell" class="tl-album">
+          {row.albumHref ? (
+            <a href={row.albumHref} target={isExternal(row.albumHref) ? "_blank" : undefined} rel={isExternal(row.albumHref) ? "noopener" : undefined}>{row.album}</a>
+          ) : (
+            <span>{row.album}</span>
+          )}
+        </span>
+      )}
+      <span role="cell" class="tl-plays" title={`${formatNumber(row.plays)} écoute${row.plays > 1 ? "s" : ""}`}>
+        <span class="pbar" aria-hidden="true"><i style={`width:${(row.plays / max) * 100}%`}></i></span>
+        <b>{formatNumber(row.plays)}</b>
+      </span>
+      <span role="cell" class="tl-time">{row.durationMs ? formatTrackTime(row.durationMs) : ""}</span>
+    </div>
+  ))}
+</div>
+{hiddenCount > 0 && (
+  <button class="show-more" type="button" data-show-more data-less="Afficher moins">Afficher plus</button>
+)}
+
+<script>
+  // One delegated listener for every "Afficher plus" on the site: it shows
+  // the rows hidden in the tracklist just before the button.
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLButtonElement>("[data-show-more]");
+    if (!button) return;
+    const list = button.previousElementSibling;
+    if (!list?.classList.contains("tracklist")) return;
+    const expanded = button.dataset.expanded === "true";
+    list.querySelectorAll<HTMLElement>(".tl-more").forEach((row) => (row.hidden = expanded));
+    button.dataset.expanded = String(!expanded);
+    const label = button.textContent;
+    button.textContent = button.dataset.less ?? label;
+    button.dataset.less = label ?? "";
+  });
+</script>

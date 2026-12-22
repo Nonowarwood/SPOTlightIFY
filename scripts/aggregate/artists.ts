@@ -1,5 +1,5 @@
 import type { ArtistImageCache, RawPlay } from "./lib/types.ts";
-import { effectiveMsPlayed } from "./lib/types.ts";
+import { effectiveMsPlayed, isCountedPlay } from "./lib/types.ts";
 import { artistUrl } from "./lib/spotify-links.ts";
 import type { ArtistsData, ArtistRank, ArtistWindowKey } from "../../src/lib/data-types.ts";
 
@@ -34,7 +34,7 @@ function rank(plays: RawPlay[], artistImageCache: ArtistImageCache): ArtistRank[
     // most of the library until the backfill finishes.
     const entry = totals.get(p.artist_name) ?? { ms: 0, plays: 0, identified: null, sample: p };
     entry.ms += effectiveMsPlayed(p);
-    entry.plays++;
+    if (isCountedPlay(p)) entry.plays++;
     if (!entry.identified && p.artist_id) entry.identified = p;
     totals.set(p.artist_name, entry);
   }

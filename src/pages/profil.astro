@@ -1,0 +1,183 @@
+---
+// Your profile, like Spotify's profile page (name and photo synced from
+// your Spotify account every morning), with the detailed stats: records,
+// this month's tops, and the charts of how and when you listen.
+import AppShell from "../layouts/AppShell.astro";
+import Card from "../components/app/Card.astro";
+import Icon from "../components/app/Icon.astro";
+import MonthlyBars from "../components/app/MonthlyBars.astro";
+import HourHeat from "../components/app/HourHeat.astro";
+import CalendarHeat from "../components/app/CalendarHeat.astro";
+import Tracklist from "../components/app/Tracklist.astro";
+import {
+  albumHref,
+  artistHref,
+  artists,
+  heatmap,
+  meta,
+  overview,
+  periods,
+  playlistHref,
+  playlists,
+  profile,
+  records,
+  trends,
+} from "../lib/app-data";
+import { formatBigDuration, formatDate, formatHours, formatNumber, formatPercent } from "../lib/format";
+
+const all = periods.allTime;
+const name = profile.displayName ?? "Ton profil";
+const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
+const month = playlists.find((p) => p.slug === "top-du-mois");
+const monthRows = (month?.tracks ?? []).slice(0, 10).map((t) => ({
+  name: t.name,
+  href: t.spotifyUrl,
+  sub: t.artist,
+  subHref: artistHref(t.artistId, t.artist),
+  imageUrl: t.imageUrl,
+  album: t.album,
+  albumHref: albumHref(t.albumId),
+  durationMs: t.durationMs,
+  plays: t.plays,
+}));
+const monthArtists = artists.windows.last30d.slice(0, 12);
+const lastDay = (meta.dateRangeEnd ?? new Date().toISOString()).slice(0, 10);
+const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a), trends.monthly[0] ?? { month: "", minutes: 0 });
+---
+<AppShell title="Profil">
+  <div class="entity" data-entity data-cover={profile.imageUrl ?? ""}>
+    <div class="sticky-head" data-sticky-head aria-hidden="true">
+      <span class="sticky-title">{name}</span>
+    </div>
+
+    <header class="hero" data-hero>
+      <span class="avatar">
+        {profile.imageUrl ? <img src={profile.imageUrl} alt="" crossorigin="anonymous" /> : initial ?? <Icon name="person" size={72} />}
+      </span>
+      <div class="hero-text">
+        <span class="hero-kind">Profil</span>
+        <h1 class:list={["hero-title", { long: name.length > 22 }]}>{name}</h1>
+        <p class="hero-meta">
+          <span><b>{formatBigDuration(all.minutes)}</b> d’écoute</span>
+          <span class="dim">·</span>
+          <span><b>{formatNumber(all.plays)}</b> écoutes</span>
+          <span class="dim">·</span>
+          <span><b>{formatNumber(all.artists)}</b> artistes</span>
+          {all.since && <span class="dim">· depuis le {formatDate(all.since)}</span>}
+          {profile.followers != null && <span class="dim">· {formatNumber(profile.followers)} abonné{profile.followers > 1 ? "s" : ""} sur Spotify</span>}
+        </p>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <div class="action-bar">
+        <a class="pill-btn" href="/parametres/">Personnaliser</a>
+        {profile.url && <a class="pill-btn" href={profile.url} target="_blank" rel="noopener">Voir sur Spotify <Icon name="external" size={14} /></a>}
+      </div>
+
+      <section class="section" aria-labelledby="records-title">
+        <div class="section-head"><h2 class="section-title" id="records-title">Tes records</h2></div>
+        <div class="stat-tiles records">
+          <div class="stat">
+            <div class="stat-value">{formatNumber(records.longestStreakDays)} jours</div>
+            <div class="stat-label">ta plus longue série</div>
+            {records.longestStreakStart && records.longestStreakEnd && (
+              <div class="stat-sub">du {formatDate(records.longestStreakStart)} au {formatDate(records.longestStreakEnd)}</div>
+            )}
+          </div>
+          <div class="stat">
+            <div class="stat-value">{formatNumber(records.currentStreakDays)} jour{records.currentStreakDays > 1 ? "s" : ""}</div>
+            <div class="stat-label">série en cours</div>
+            <div class="stat-sub">jours d’affilée avec au moins une écoute</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">{formatHours(records.longestSessionMinutes)}</div>
+            <div class="stat-label">ta plus longue session</div>
+            <div class="stat-sub">sans pause de plus de 30 min</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">{formatHours(bestMonth.minutes)}</div>
+            <div class="stat-label">ton plus gros mois</div>
+            {bestMonth.month && <div class="stat-sub">{formatDate(bestMonth.month)}</div>}
+          </div>
+          <div class="stat">
+            <div class="stat-value">{formatNumber(overview.uniqueTracks)}</div>
+            <div class="stat-label">titres différents</div>
+            <div class="stat-sub">sur {formatNumber(overview.uniqueAlbums)} albums</div>
+          </div>
+          {records.skipRate != null && (
+            <div class="stat">
+              <div class="stat-value">{formatPercent(records.skipRate, 0)}</div>
+              <div class="stat-label">de titres passés</div>
+              <div class="stat-sub">sur {formatNumber(records.skipRateSampleSize)} écoutes de ton historique</div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {monthArtists.length > 0 && (
+        <section class="section">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Artistes les plus écoutés ce mois-ci</h2>
+              <p class="section-note">Visible seulement par toi</p>
+            </div>
+          </div>
+          <div class="card-grid">
+            {monthArtists.map((a, i) => (
+              <Card title={a.name} imageUrl={a.imageUrl} href={artistHref(a.id, a.name)} playUrl={a.spotifyUrl} round rank={i + 1} plays={a.plays} minutes={a.minutes} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {monthRows.length > 0 && month && (
+        <section class="section">
+          <div class="section-head">
+            <div>
+              <h2 class="section-title">Titres les plus écoutés ce mois-ci</h2>
+              <p class="section-note">Visible seulement par toi</p>
+            </div>
+            <a class="link-more" href={playlistHref(month.slug)}>Tout afficher</a>
+          </div>
+          <Tracklist rows={monthRows} label="Titres les plus écoutés ce mois-ci" head={false} collapseAfter={4} />
+        </section>
+      )}
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">Ton écoute mois par mois</h2>
+          <span class="section-note">{trends.monthly.length} mois</span>
+        </div>
+        <div class="chart-card">
+          <MonthlyBars data={trends.monthly} label="Ton temps d’écoute par mois, depuis le début" height={180} />
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">Quand tu écoutes</h2>
+          <span class="section-note">Heure de Paris, depuis le début</span>
+        </div>
+        <div class="chart-card">
+          <HourHeat matrix={heatmap.hourDayMatrix} label="Ton temps d’écoute par jour de la semaine et par heure" />
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">Ton année jour par jour</h2>
+          <span class="section-note">Les 53 dernières semaines</span>
+        </div>
+        <div class="chart-card">
+          <CalendarHeat days={heatmap.calendar} end={lastDay} label="Ton temps d’écoute par jour, sur les 53 dernières semaines" />
+        </div>
+      </section>
+    </div>
+  </div>
+</AppShell>
+
+<script>
+  import { initEntityPage } from "../lib/entity-page";
+  document.addEventListener("astro:page-load", initEntityPage);
+</script>

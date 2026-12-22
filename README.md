@@ -1,14 +1,12 @@
 # SPOTlightIFY
 
 A purely personal, ultra-precise Spotify listening dashboard — a permanent, more
-refined "Wrapped". Static Astro site deployed to GitHub Pages.
+refined "Wrapped", laid out like the Spotify desktop app. Static Astro site
+deployed to Cloudflare Pages (spotlightify.pages.dev).
 
 This repo only ever ships **pre-aggregated statistics**, never raw per-play
 timestamps. Raw data lives in the private [`spotlightify-data`](https://github.com/Nonowarwood/spotlightify-data)
 repo and is combined here at build time — see `scripts/aggregate/`.
-
-A lightweight client-side passphrase gate sits in front of the content
-(`src/components/gate/`). It's a deterrent, not real security — see below.
 
 ## Local development
 
@@ -21,54 +19,49 @@ npm run preview
 Or, against real (checked-out) data from the private repo:
 
 ```bash
-git clone https://github.com/Nonowarwood/spotlightify-data ../spotlightify-data-checkout
-npm run aggregate -- --input ../spotlightify-data-checkout --output public/data
-npm run dev
+git clone https://github.com/Nonowarwood/spotlightify-data ../spotlightify-data
+npm run aggregate -- --input ../spotlightify-data --output public/data
+npx astro dev --background   # http://localhost:5182
 ```
 
-## Deployment (GitHub Actions)
+In dev, `/api/now-playing/` (with the trailing slash) is relayed to the live
+Pages Function, so the player bar works locally.
 
-`.github/workflows/build-deploy.yml` runs on a schedule (3×/day), on push to
-`main`, and on demand. It checks out this repo plus the private data repo (via
-`DATA_REPO_PAT`, a fine-grained PAT scoped to `spotlightify-data` with
-`contents: read`), runs the aggregation pipeline, builds, and deploys via
-GitHub Pages.
+## Deployment (GitHub Actions → Cloudflare Pages)
 
-### One-time repo setup
+`.github/workflows/build-deploy.yml` runs on push to `main`, on a schedule, and
+on demand — `spotlightify-data`'s poller dispatches it whenever new plays land.
+It checks out this repo plus the private data repo (via `DATA_REPO_PAT`), runs
+the aggregation pipeline, builds, and deploys with `cloudflare/wrangler-action`
+(`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). `functions/` holds the Pages
+Function behind the player bar (`/api/now-playing`).
 
-1. Settings → Pages → Source = **GitHub Actions**.
-2. Secrets:
-   ```bash
-   gh secret set DATA_REPO_PAT --repo Nonowarwood/SPOTlightIFY
-   gh secret set PUBLIC_PASSPHRASE_HASH --repo Nonowarwood/SPOTlightIFY
-   ```
-   `DATA_REPO_PAT`: a fine-grained personal access token, scoped only to the
-   `spotlightify-data` repo, `Contents: Read-only` permission.
+Secrets:
 
-   `PUBLIC_PASSPHRASE_HASH`: the SHA-256 hex digest of your chosen passphrase.
-   Generate it with:
-   ```bash
-   printf '%s' 'your-passphrase-here' | shasum -a 256 | cut -d' ' -f1
-   ```
-   Astro inlines `PUBLIC_`-prefixed env vars into the client bundle at build
-   time — the plaintext passphrase itself is never stored in either repo.
+- `DATA_REPO_PAT`: a fine-grained personal access token with `Contents` and
+  `Actions` read/write on both repos (the same token is `SITE_REPO_PAT` in
+  `spotlightify-data` and the poller Worker's `GITHUB_TOKEN`). When it expires,
+  every link between the two repos breaks silently: renew all three at once.
+- `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`: Pages deploy.
 
 ## Privacy model
 
 - **Private repo** (`spotlightify-data`): raw per-play data, exact timestamps.
-- **This repo**: only pre-bucketed aggregates (`scripts/aggregate/` enforces
-  this with a build-time file-size tripwire — see `scripts/aggregate/index.ts`).
-- **Passphrase gate**: an extra deterrent layer on top, acknowledged as not
-  real security — the JSON files under `/data/` are still fetchable by direct
-  URL by anyone who finds them. The real privacy boundary is the aggregate-only
-  pipeline above.
+- **This repo and the site**: only pre-bucketed aggregates (`scripts/aggregate/`
+  enforces this with a build-time file-size tripwire — see
+  `scripts/aggregate/index.ts`). The site has no login: everything it shows is
+  public to anyone with the link.
 
 ## Pages
 
-- `/` — Overview: total listening time, top artists/tracks/albums.
-- `/trends/` — listening time trends over time.
-- `/patterns/` — calendar heatmap + hour-of-day/day-of-week matrix.
-- `/sound/` — genre breakdown, plus mood/energy analysis if the Spotify app
-  has extended-quota access to `audio-features` (see `spotlightify-data`'s
-  `scripts/spike-audio-features.ts`).
-- `/records/` — streaks, skip rate, most-replayed tracks.
+- `/` — Accueil: the period's listening time and figures, shortcuts, shelves of
+  top artists, tracks and albums (with ranks and play counts).
+- `/playlist/<slug>/` — generated playlists: this week, top 50 of the month and
+  of the year, top 100 of all time.
+- `/artiste/<id>/`, `/album/<id>/` — artist and album pages with your plays.
+- `/profil/` — profile (name and picture synced daily from Spotify), records,
+  monthly listening, hour × day grid, last 53 weeks day by day.
+- `/parametres/` — accent colour, animated background, default period (kept in
+  the browser's localStorage).
+
+A "play" (écoute) is 30 s or more, Spotify's own threshold.

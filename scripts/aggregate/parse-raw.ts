@@ -21,7 +21,17 @@ async function readJsonlDir(dirPath: string): Promise<RawPlay[]> {
   return all;
 }
 
+/** raw/profile.json, refreshed daily from Spotify's /me by spotlightify-data. */
+export interface RawProfile {
+  id: string;
+  displayName: string;
+  imageUrl: string | null;
+  followers: number | null;
+  url: string;
+}
+
 export interface ParsedData {
+  profile: RawProfile | null;
   plays: RawPlay[];
   genreCache: ArtistGenreCache;
   artistImageCache: ArtistImageCache;
@@ -71,5 +81,7 @@ export async function parseRawData(dataRoot: string): Promise<ParsedData> {
     {},
   );
 
-  return { plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache };
+  const profile = await readJsonCache<RawProfile | null>(`${dataRoot}/raw/profile.json`, null);
+
+  return { profile, plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache };
 }

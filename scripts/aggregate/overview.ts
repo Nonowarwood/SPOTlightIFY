@@ -1,5 +1,5 @@
 import type { AlbumImageCache, ArtistImageCache, RawPlay } from "./lib/types.ts";
-import { effectiveMsPlayed } from "./lib/types.ts";
+import { effectiveMsPlayed, isCountedPlay } from "./lib/types.ts";
 import { albumUrl, artistUrl, trackId, trackUrl } from "./lib/spotify-links.ts";
 import type { OverviewData, OverviewWindow, RankedItem } from "../../src/lib/data-types.ts";
 
@@ -13,15 +13,16 @@ interface ImageCaches {
 function topN(
   plays: RawPlay[],
   keyFn: (p: RawPlay) => string,
-  toItem: (key: string, ms: number, sample: RawPlay) => RankedItem,
+  toItem: (key: string, ms: number, sample: RawPlay, plays: number) => RankedItem,
   /** Whether a play carries the Spotify id this group needs for art + links. */
   isIdentified?: (p: RawPlay) => boolean,
 ): RankedItem[] {
-  const totals = new Map<string, { ms: number; sample: RawPlay }>();
+  const totals = new Map<string, { ms: number; plays: number; sample: RawPlay }>();
   for (const p of plays) {
     const key = keyFn(p);
-    const entry = totals.get(key) ?? { ms: 0, sample: p };
+    const entry = totals.get(key) ?? { ms: 0, plays: 0, sample: p };
     entry.ms += effectiveMsPlayed(p);
+    if (isCountedPlay(p)) entry.plays++;
     // The sample supplies artwork and the Spotify link for the whole group, so
     // an unidentified first play would blank both out even when a later play
     // of the same album/artist knows the id. Historical imports start with
@@ -33,7 +34,7 @@ function topN(
   return [...totals.entries()]
     .sort((a, b) => b[1].ms - a[1].ms)
     .slice(0, TOP_N)
-    .map(([key, { ms, sample }]) => toItem(key, ms, sample));
+    .map(([key, { ms, sample, plays: count }]) => toItem(key, ms, sample, count));
 }
 
 /**
@@ -52,7 +53,7 @@ function topN(
  * here — genuine reissues, and distinct albums sharing a title) keep the old
  * behavior rather than risk merging two different records.
  */
-function buildAlbumKeyFn(plays: RawPlay[]): (p: RawPlay) => string {
+export function buildAlbumKeyFn(plays: RawPlay[]): (p: RawPlay) => string {
   const idsByName = new Map<string, Set<string>>();
   for (const p of plays) {
     if (!p.album_id) continue;
@@ -80,9 +81,10 @@ function windowFor(
     topArtists: topN(
       scoped,
       (p) => p.artist_name,
-      (name, ms, sample) => ({
+      (name, ms, sample, count) => ({
         name,
         minutes: Math.round(ms / 60000),
+        plays: count,
         imageUrl: sample.artist_id ? artistImageCache[sample.artist_id]?.imageUrl ?? null : null,
         spotifyUrl: sample.artist_id ? artistUrl(sample.artist_id) : null,
         id: sample.artist_id,
@@ -92,10 +94,11 @@ function windowFor(
     topTracks: topN(
       scoped,
       (p) => `${p.track_name}__${p.artist_name}`,
-      (_key, ms, sample) => ({
+      (_key, ms, sample, count) => ({
         name: sample.track_name,
         sublabel: sample.artist_name,
         minutes: Math.round(ms / 60000),
+        plays: count,
         imageUrl: sample.album_id ? albumImageCache[sample.album_id]?.imageUrl ?? null : null,
         spotifyUrl: sample.track_uri ? trackUrl(sample.track_uri) : null,
         id: sample.track_uri ? trackId(sample.track_uri) : null,
@@ -106,10 +109,11 @@ function windowFor(
     topAlbums: topN(
       scoped,
       albumKey,
-      (_key, ms, sample) => ({
+      (_key, ms, sample, count) => ({
         name: sample.album_name,
         sublabel: sample.artist_name,
         minutes: Math.round(ms / 60000),
+        plays: count,
         imageUrl: sample.album_id ? albumImageCache[sample.album_id]?.imageUrl ?? null : null,
         spotifyUrl: sample.album_id ? albumUrl(sample.album_id) : null,
         id: sample.album_id,

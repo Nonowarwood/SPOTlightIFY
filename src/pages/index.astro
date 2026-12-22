@@ -1,846 +1,228 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
+// Accueil, Spotify style, with your numbers up front: the period's total
+// listening time and how it moved, a row of figures, shortcuts, then
+// shelves of what you listen to most, each card with its rank and plays.
+import AppShell from "../layouts/AppShell.astro";
+import Shelf from "../components/app/Shelf.astro";
+import Card from "../components/app/Card.astro";
+import Cover from "../components/app/Cover.astro";
+import PlaylistCover from "../components/app/PlaylistCover.astro";
+import Icon from "../components/app/Icon.astro";
+import {
+  PLAYLIST_FOR,
+  WINDOWS,
+  albumHref,
+  artistHref,
+  artists,
+  findAlbum,
+  firstName,
+  heatmap,
+  meta,
+  overview,
+  periods,
+  playlistHref,
+  playlists,
+  recentPlays,
+} from "../lib/app-data";
+import { formatBigDuration, formatDate, formatHours, formatNumber, formatTotal } from "../lib/format";
+
+const DEFAULT_WINDOW = "last30d";
+const bySlug = new Map(playlists.map((p) => [p.slug, p]));
+
+// The longest stretch without any recorded play in the last year, so the
+// numbers can say when part of the history is missing (it goes away once
+// the Spotify export fills it in).
+const DAY = 86_400_000;
+const lastDay = (meta.dateRangeEnd ?? new Date().toISOString()).slice(0, 10);
+const played = new Set(heatmap.calendar.filter((d) => d.minutes > 0).map((d) => d.date));
+let gap: { from: string; to: string; days: number } | null = null;
+{
+  let run = 0;
+  const end = Date.parse(`${lastDay}T00:00:00Z`);
+  for (let t = end - 365 * DAY; t <= end; t += DAY) {
+    const iso = new Date(t).toISOString().slice(0, 10);
+    if (played.has(iso)) {
+      run = 0;
+      continue;
+    }
+    run++;
+    if (run >= 14 && (!gap || run > gap.days)) {
+      gap = { from: new Date(t - (run - 1) * DAY).toISOString().slice(0, 10), to: iso, days: run };
+    }
+  }
+}
+const gapTouches = (key: string) => {
+  if (!gap || key === "allTime") return !!gap;
+  const span = key === "last30d" ? 30 : 365;
+  return Date.parse(`${gap.to}T00:00:00Z`) >= Date.parse(`${lastDay}T00:00:00Z`) - span * DAY;
+};
 ---
-
-<BaseLayout title="Overview">
-  <section id="section-hero" class="hero">
-    <p class="section-title">Temps d'écoute total</p>
-    <p id="hero-number" class="hero-number tabular is-loading">—</p>
-    <p id="hero-sub" class="hero-sub"></p>
-    <p id="coverage-note" class="coverage-note" hidden></p>
-  </section>
-
-  <div class="card ov-recent-plays-card">
-    <p class="section-title">Dernières écoutes</p>
-    <div id="recent-plays" class="ov-track-heroes"></div>
-  </div>
-
-  <div class="dash-grid">
-    <div class="dash-main stack">
-      <div class="card">
-        <div class="ov-card-head">
-          <p class="section-title">Activité</p>
-          <span class="ov-period-label">
-            <span id="chart-period"></span><span id="chart-delta" class="ov-period-delta"></span>
-          </span>
-        </div>
-        <div id="daily-chart"></div>
+<AppShell title="Accueil">
+  <div class="home" data-home data-first-name={firstName ?? ""}>
+    <div class="home-tint" aria-hidden="true"></div>
+    <div class="page-pad">
+      <div class="chips home-chips" role="tablist" aria-label="Période">
+        {WINDOWS.map((w) => (
+          <button class="chip" type="button" role="tab" data-window={w.key} aria-selected={w.key === DEFAULT_WINDOW ? "true" : "false"}>
+            {w.label}
+          </button>
+        ))}
       </div>
+      <h1 class="greeting" data-greeting>Bonjour</h1>
 
-      <div id="section-top-tracks" class="card">
-        <p id="top-tracks-label" class="section-title">Top titres</p>
-        <div id="top-tracks-hero" class="ov-track-heroes"></div>
-        <div id="top-tracks"></div>
-      </div>
+      {WINDOWS.map((w) => {
+        const win = overview.windows[w.key];
+        const stats = periods[w.key];
+        const playlist = bySlug.get(PLAYLIST_FOR[w.key])!;
+        const topArtists = artists.windows[w.key].slice(0, 12);
+        const delta = stats.deltaPct;
+        return (
+          <div class="home-window" data-window-panel={w.key} hidden={w.key !== DEFAULT_WINDOW}>
+            <section class="stats-hero" aria-label={`Tes chiffres, ${w.label.toLowerCase()}`}>
+              <div>
+                <div class="big-number">{formatBigDuration(stats.minutes)}</div>
+                <div class="big-label">{w.lead}</div>
+                {delta != null ? (
+                  <span class:list={["delta", { up: delta > 0, down: delta < 0 }]}>
+                    {delta > 0 ? "↑" : delta < 0 ? "↓" : "="} {formatNumber(Math.abs(Math.round(delta)))} % par rapport {w.before.startsWith("les") ? "aux" : "à"} {w.before.replace(/^les /, "")}
+                  </span>
+                ) : stats.since ? (
+                  <span class="delta">depuis le {formatDate(stats.since)}</span>
+                ) : null}
+              </div>
+              <div class="stat-tiles">
+                <div class="stat"><div class="stat-value">{formatNumber(stats.plays)}</div><div class="stat-label">écoutes</div></div>
+                <div class="stat"><div class="stat-value">{formatNumber(stats.tracks)}</div><div class="stat-label">titres différents</div></div>
+                <div class="stat"><div class="stat-value">{formatNumber(stats.artists)}</div><div class="stat-label">artistes</div></div>
+                <div class="stat"><div class="stat-value">{formatNumber(stats.newArtists)}</div><div class="stat-label">découvertes</div><div class="stat-sub">nouveaux artistes</div></div>
+                <div class="stat"><div class="stat-value">{formatHours(Math.round(stats.minutesPerDay))}</div><div class="stat-label">par jour</div><div class="stat-sub">{formatNumber(stats.listeningDays)} jour{stats.listeningDays > 1 ? "s" : ""} d’écoute</div></div>
+              </div>
+            </section>
+            {gap && gapTouches(w.key) && (
+              <p class="data-gap">
+                Aucune écoute enregistrée du {formatDate(gap.from)} au {formatDate(gap.to)} : ces chiffres reviendront avec ton historique Spotify complet.
+              </p>
+            )}
 
-      <div class="card">
-        <p id="top-albums-label" class="section-title">Top albums</p>
-        <div id="top-albums" class="ov-album-grid"></div>
-      </div>
-    </div>
+            <div class="shortcuts">
+              <div class="shortcut">
+                <PlaylistCover title={playlist.title} hue={playlist.hue} size={64} />
+                <span class="shortcut-text">
+                  <a class="shortcut-name card-link" href={playlistHref(playlist.slug)}>{playlist.title}</a>
+                  <span class="shortcut-stat">{playlist.tracks.length} titres · {formatTotal(playlist.totalDurationMs)}</span>
+                </span>
+                {playlist.tracks[0]?.spotifyUrl && (
+                  <a class="play-fab shortcut-play" href={playlist.tracks[0].spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${playlist.title} dans Spotify`}>
+                    <Icon name="play" size={18} />
+                  </a>
+                )}
+              </div>
+              {win.topAlbums.slice(0, 7).map((al) => (
+                <div class="shortcut" data-cover={al.imageUrl ?? ""}>
+                  <Cover src={al.imageUrl} size={64} />
+                  <span class="shortcut-text">
+                    <a class="shortcut-name card-link" href={albumHref(al.id) ?? undefined}>{al.name}</a>
+                    <span class="shortcut-stat">{formatNumber(al.plays ?? 0)} écoutes · {formatHours(al.minutes)}</span>
+                  </span>
+                  {al.spotifyUrl && (
+                    <a class="play-fab shortcut-play" href={al.spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${al.name} dans Spotify`}>
+                      <Icon name="play" size={18} />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
 
-    <aside class="dash-rail stack">
-      <div id="now-playing-card" class="card ov-now-playing" hidden>
-        <p class="section-title ov-now-playing-label"><span class="ov-live-dot"></span>En ce moment</p>
-        <div class="ov-now-playing-body">
-          <img id="np-art" class="ov-now-playing-art" alt="" />
-          <div class="ov-now-playing-meta">
-            <span id="np-track" class="ov-now-playing-track"></span>
-            <span id="np-artist" class="ov-now-playing-artist"></span>
+            <Shelf title={`Tes artistes ${w.suffix}`} subtitle={`${formatNumber(stats.artists)} artistes écoutés`}>
+              {topArtists.map((a, i) => (
+                <Card title={a.name} imageUrl={a.imageUrl} href={artistHref(a.id, a.name)} playUrl={a.spotifyUrl} round rank={i + 1} plays={a.plays} minutes={a.minutes} />
+              ))}
+            </Shelf>
+
+            <Shelf title={`Tes titres ${w.suffix}`} moreHref={playlistHref(playlist.slug)}>
+              {playlist.tracks.slice(0, 12).map((t, i) => (
+                <Card title={t.name} subtitle={t.artist} imageUrl={t.imageUrl} href={albumHref(t.albumId) ?? t.spotifyUrl} playUrl={t.spotifyUrl} rank={i + 1} plays={t.plays} minutes={t.minutes} />
+              ))}
+            </Shelf>
+
+            <Shelf title={`Tes albums ${w.suffix}`}>
+              {win.topAlbums.map((al, i) => (
+                <Card title={al.name} subtitle={al.sublabel} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.spotifyUrl} rank={i + 1} plays={al.plays} minutes={al.minutes} />
+              ))}
+            </Shelf>
+
+            <Shelf title="Écoutés récemment">
+              {recentPlays.albums.map((al) => {
+                const page = findAlbum(al.id);
+                return (
+                  <Card title={al.name} subtitle={al.sublabel} imageUrl={al.imageUrl} href={albumHref(al.id) ?? al.spotifyUrl} playUrl={al.spotifyUrl} stat={page ? `${formatNumber(page.plays)} écoutes au total` : null} />
+                );
+              })}
+            </Shelf>
+
+            <Shelf title="Tes playlists SPOTlightIFY">
+              {playlists.map((p) => (
+                <Card title={p.title} subtitle={p.description} playlist={{ title: p.title, hue: p.hue }} href={playlistHref(p.slug)} playUrl={p.tracks[0]?.spotifyUrl} stat={`${p.tracks.length} titres · ${formatTotal(p.totalDurationMs)}`} />
+              ))}
+            </Shelf>
           </div>
-        </div>
-        <div class="ov-now-playing-progress">
-          <div id="np-progress-bar" class="ov-now-playing-progress-fill"></div>
-        </div>
-      </div>
-
-      <div class="ov-mini-row">
-        <div class="card ov-mini">
-          <p class="section-title">Titres</p>
-          <p id="stat-tracks" class="stat-value tabular is-loading">—</p>
-        </div>
-        <div class="card ov-mini">
-          <p class="section-title">Artistes</p>
-          <p id="stat-artists" class="stat-value tabular is-loading">—</p>
-        </div>
-        <div class="card ov-mini">
-          <p class="section-title">Albums</p>
-          <p id="stat-albums" class="stat-value tabular is-loading">—</p>
-        </div>
-      </div>
-
-      <div id="section-top-artists" class="card">
-        <p id="top-artists-label" class="section-title">Top artistes</p>
-        <ul id="artist-rail" class="ov-artist-rail"></ul>
-      </div>
-
-      <div class="ov-gradient-card">
-        <p id="gc-number" class="ov-gc-number tabular is-loading">—</p>
-        <p class="ov-gc-label">écoutes enregistrées</p>
-      </div>
-    </aside>
+        );
+      })}
+    </div>
   </div>
-
-</BaseLayout>
-
-<style is:global>
-  /* is:global (namespaced .ov-*) because most of these nodes are built
-   * client-side — Astro's scoped styles would skip them. */
-
-  .hero {
-    padding: 2.5rem 0 1.75rem;
-  }
-
-  .hero-number {
-    font-size: clamp(2.9rem, 9vw, 4.5rem);
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: var(--color-text);
-    line-height: 1;
-    font-family: var(--font-display);
-    margin: 0;
-  }
-
-  .hero-sub {
-    font-size: 0.92rem;
-    margin-top: 0.6rem;
-    color: var(--color-text-muted);
-  }
-
-  .hero-sub.is-up {
-    color: var(--color-cat-5);
-  }
-
-  .hero-sub.is-down {
-    color: var(--color-cat-8);
-  }
-
-  .coverage-note {
-    color: var(--color-text-faint);
-    font-size: 0.8rem;
-    margin-top: 0.7rem;
-    max-width: 46ch;
-    line-height: 1.5;
-  }
-
-  .ov-recent-plays-card {
-    margin-bottom: 1.25rem;
-  }
-
-  /* --- Dashboard grid ----------------------------------------------------- */
-  .dash-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-    align-items: start;
-  }
-
-  @media (min-width: 900px) {
-    .dash-grid {
-      grid-template-columns: minmax(0, 1fr) 340px;
-    }
-  }
-
-  .ov-card-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .ov-period-label {
-    font-size: 0.75rem;
-    color: var(--color-text-faint);
-  }
-
-  .ov-period-delta:not(:empty) {
-    margin-left: 0.4rem;
-  }
-
-  .ov-period-delta.is-up {
-    color: var(--color-cat-5);
-  }
-
-  .ov-period-delta.is-down {
-    color: var(--color-cat-8);
-  }
-
-  /* --- Now playing card ----------------------------------------------------- */
-  .ov-now-playing {
-    padding: 1.1rem 1.25rem;
-  }
-
-  .ov-now-playing-label {
-    display: flex;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-
-  .ov-live-dot {
-    display: inline-block;
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--color-cat-5);
-    margin-right: 0.45rem;
-    animation: ov-pulse 1.6s ease-in-out infinite;
-  }
-
-  @keyframes ov-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.35;
-    }
-  }
-
-  .ov-now-playing.is-paused .ov-live-dot {
-    animation: none;
-    opacity: 0.4;
-    background: var(--color-text-faint);
-  }
-
-  .ov-now-playing-body {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-  }
-
-  .ov-now-playing-art {
-    width: 3.4rem;
-    height: 3.4rem;
-    border-radius: 12px;
-    object-fit: cover;
-    flex-shrink: 0;
-    display: block;
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .ov-now-playing-meta {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-  }
-
-  .ov-now-playing-track {
-    font-size: 0.9rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-now-playing-artist {
-    font-size: 0.78rem;
-    color: var(--color-text-faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-now-playing-progress {
-    height: 3px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    margin-top: 0.9rem;
-    overflow: hidden;
-  }
-
-  .ov-now-playing-progress-fill {
-    height: 100%;
-    background: var(--color-accent);
-    border-radius: 999px;
-    transition: width 1s linear;
-  }
-
-  /* Three counts, on a 340px rail — they sit side by side rather than
-     wrapping, so the numbers step down a size to keep breathing room. */
-  .ov-mini-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.7rem;
-  }
-
-  .ov-mini .stat-value {
-    font-size: 1.45rem;
-  }
-
-  .ov-mini .section-title {
-    margin-bottom: 0.4rem;
-  }
-
-  .ov-mini {
-    padding: 0.95rem 0.9rem;
-  }
-
-  .stat-value {
-    font-size: 1.9rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    font-family: var(--font-display);
-    margin: 0;
-  }
-
-  /* --- Top-3 track hero cards --------------------------------------------- */
-  .ov-track-heroes {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
-    gap: 0.9rem;
-    margin-bottom: 1.1rem;
-  }
-
-  .ov-track-hero {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    background: var(--glass-highlight), var(--glass-bg-hover);
-    backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    border: 1px solid transparent;
-    border-radius: 16px;
-    padding: 0.8rem 0.95rem;
-    min-width: 0;
-    box-shadow:
-      inset 0 1.5px 0 var(--glass-rim-top),
-      inset 0 -1px 0 var(--glass-rim-bottom),
-      var(--glass-edge);
-    transition: --glass-mx 0.35s ease, --glass-my 0.35s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
-    animation: card-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .ov-track-hero:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-      inset 0 -1px 0 var(--glass-rim-bottom),
-      0 0 0 1px rgba(255, 255, 255, 0.3),
-      0 14px 32px rgba(0, 0, 0, 0.4);
-  }
-
-  .ov-track-heroes > :nth-child(1) { animation-delay: 0.02s; }
-  .ov-track-heroes > :nth-child(2) { animation-delay: 0.06s; }
-  .ov-track-heroes > :nth-child(3) { animation-delay: 0.1s; }
-  .ov-track-heroes > :nth-child(4) { animation-delay: 0.14s; }
-  .ov-track-heroes > :nth-child(5) { animation-delay: 0.18s; }
-  .ov-track-heroes > :nth-child(n + 6) { animation-delay: 0.22s; }
-
-  .ov-track-hero-art {
-    width: 3.4rem;
-    height: 3.4rem;
-    border-radius: 12px;
-    object-fit: cover;
-    flex-shrink: 0;
-    display: block;
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  .ov-track-hero-body {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-  }
-
-  .ov-track-hero-name {
-    font-size: 0.9rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-track-hero-artist {
-    font-size: 0.76rem;
-    color: var(--color-text-faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-track-hero-min {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.78rem;
-    color: var(--color-text-muted);
-    margin-top: 0.2rem;
-  }
-
-  .ov-track-hero-min::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--color-accent);
-  }
-
-  /* --- Album cover grid ---------------------------------------------------- */
-  .ov-album-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 1.1rem;
-  }
-
-  .ov-album {
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    min-width: 0;
-    animation: card-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .ov-album-grid > :nth-child(1) { animation-delay: 0.02s; }
-  .ov-album-grid > :nth-child(2) { animation-delay: 0.05s; }
-  .ov-album-grid > :nth-child(3) { animation-delay: 0.08s; }
-  .ov-album-grid > :nth-child(4) { animation-delay: 0.11s; }
-  .ov-album-grid > :nth-child(5) { animation-delay: 0.14s; }
-  .ov-album-grid > :nth-child(6) { animation-delay: 0.17s; }
-  .ov-album-grid > :nth-child(7) { animation-delay: 0.2s; }
-  .ov-album-grid > :nth-child(n + 8) { animation-delay: 0.23s; }
-
-  .ov-album-art {
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: 14px;
-    object-fit: cover;
-    display: block;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--color-border);
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
-  }
-
-  .ov-album:hover .ov-album-art {
-    transform: scale(1.04);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
-  }
-
-  .ov-album-art--fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.5rem;
-    color: var(--color-text-faint);
-  }
-
-  .ov-album-name {
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-album-sub {
-    font-size: 0.72rem;
-    color: var(--color-text-faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  /* --- Artist rail ---------------------------------------------------------- */
-  .ov-artist-rail {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .ov-artist {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    padding: 0.55rem 0.5rem;
-    margin: 0 -0.5rem;
-    border-radius: 12px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    transition: background-color 0.2s ease;
-    animation: card-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .ov-artist-rail > :nth-child(1) { animation-delay: 0.02s; }
-  .ov-artist-rail > :nth-child(2) { animation-delay: 0.05s; }
-  .ov-artist-rail > :nth-child(3) { animation-delay: 0.08s; }
-  .ov-artist-rail > :nth-child(4) { animation-delay: 0.11s; }
-  .ov-artist-rail > :nth-child(n + 5) { animation-delay: 0.14s; }
-
-  .ov-artist:hover {
-    background: rgba(255, 255, 255, 0.045);
-  }
-
-  .ov-artist:hover .ov-artist-pic {
-    transform: scale(1.06);
-  }
-
-  .ov-artist:last-child {
-    border-bottom: none;
-  }
-
-  .ov-artist-pic {
-    width: 2.6rem;
-    height: 2.6rem;
-    border-radius: 999px;
-    object-fit: cover;
-    flex-shrink: 0;
-    display: block;
-    background: rgba(255, 255, 255, 0.06);
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .ov-artist-pic--fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--font-display);
-    font-weight: 700;
-    color: var(--color-text-faint);
-  }
-
-  .ov-artist-name {
-    flex: 1;
-    min-width: 0;
-    font-size: 0.88rem;
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ov-artist-badge {
-    flex-shrink: 0;
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    padding: 0.25rem 0.6rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    color: #a8e0ff;
-  }
-
-  .ov-artist-badge.is-gold {
-    background: color-mix(in srgb, var(--color-accent-2) 16%, transparent);
-    color: #ffd98a;
-  }
-
-  /* --- Gradient highlight card ---------------------------------------------- */
-  .ov-gradient-card {
-    background: var(--gradient-hero);
-    border-radius: var(--radius-card);
-    padding: 1.75rem 1.5rem;
-    text-align: center;
-    color: #0c2038;
-  }
-
-  .ov-gc-number {
-    font-family: var(--font-display);
-    font-size: 2.6rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    line-height: 1;
-    margin: 0;
-  }
-
-  .ov-gc-label {
-    font-size: 0.85rem;
-    font-weight: 600;
-    margin: 0.45rem 0 0;
-    opacity: 0.75;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .ov-track-hero,
-    .ov-album,
-    .ov-artist {
-      animation: none;
-    }
-  }
-</style>
+</AppShell>
 
 <script>
-  import { onUnlock } from "../lib/gate.ts";
-  import { formatDuration, formatNumber, formatPercent } from "../lib/theme.ts";
-  import { animateBigNumber } from "../components/charts/bigNumber.ts";
-  import { renderTopList } from "../components/charts/topList.ts";
-  import { renderTrendLine } from "../components/charts/trendLine.ts";
-  import type {
-    MetaData,
-    NowPlayingData,
-    OverviewData,
-    RankedItem,
-    RecentPlaysData,
-    TrendsData,
-  } from "../lib/data-types.ts";
+  import { coverColor } from "../lib/cover-color";
 
-  function el(id: string): HTMLElement {
-    return document.getElementById(id)!;
-  }
+  function init() {
+    const home = document.querySelector<HTMLElement>("[data-home]");
+    if (!home) return;
 
-  // Animates the fill from its current position to 100% over exactly the
-  // remaining track time, via a single CSS transition — so it advances
-  // smoothly every frame between polls instead of jumping every 15s. The
-  // next poll just resets this transition, which both resyncs any drift
-  // and naturally freezes the bar in place when `animate` is false (paused).
-  function setProgressBar(bar: HTMLElement, pct: number, remainingMs: number, animate: boolean): void {
-    bar.style.transition = "none";
-    bar.style.width = `${pct}%`;
-    if (animate && remainingMs > 0) {
-      void bar.offsetWidth; // force reflow so the transition change below applies
-      bar.style.transition = `width ${remainingMs}ms linear`;
-      bar.style.width = "100%";
-    }
-  }
+    const h = new Date().getHours();
+    const hello = h >= 5 && h < 18 ? "Bonjour" : "Bonsoir";
+    const name = home.dataset.firstName;
+    home.querySelector("[data-greeting]")!.textContent = name ? `${hello}, ${name}` : hello;
 
-  async function fetchNowPlaying(): Promise<void> {
-    const card = el("now-playing-card");
-    try {
-      const res = await fetch(`${import.meta.env.BASE_URL}api/now-playing`);
-      if (!res.ok) {
-        card.hidden = true;
-        return;
+    // Like Spotify's home, the top of the page takes the colour of the
+    // shortcut under the pointer, and settles on the first album's.
+    let base: string | null = null;
+    const setTint = (c: string | null) => home.style.setProperty("--home-tint", c ?? "#1f4c7e");
+
+    function activate(key: string) {
+      for (const chip of home!.querySelectorAll<HTMLElement>("[data-window]")) {
+        chip.setAttribute("aria-selected", String(chip.dataset.window === key));
       }
-      const data = (await res.json()) as NowPlayingData;
-      if (!data.track) {
-        card.hidden = true;
-        return;
+      for (const panel of home!.querySelectorAll<HTMLElement>("[data-window-panel]")) {
+        panel.hidden = panel.dataset.windowPanel !== key;
       }
-
-      card.hidden = false;
-      card.classList.toggle("is-paused", !data.isPlaying);
-      el("np-track").textContent = data.track;
-      el("np-artist").textContent = data.artist ?? "";
-
-      const art = el("np-art") as HTMLImageElement;
-      if (data.albumArt) {
-        art.src = data.albumArt;
-        art.style.visibility = "visible";
-      } else {
-        art.style.visibility = "hidden";
-      }
-
-      const durationMs = data.durationMs ?? 0;
-      const progressMs = Math.min(durationMs, data.progressMs ?? 0);
-      const pct = durationMs ? (progressMs / durationMs) * 100 : 0;
-      setProgressBar(el("np-progress-bar") as HTMLElement, pct, durationMs - progressMs, data.isPlaying);
-    } catch {
-      card.hidden = true;
-    }
-  }
-
-  function escapeHtml(s: string): string {
-    const div = document.createElement("div");
-    div.textContent = s;
-    return div.innerHTML;
-  }
-
-  // For embedding a JSON blob inside a double-quoted HTML attribute in a
-  // template string (escapeHtml doesn't escape quotes — fine for text nodes,
-  // not safe for attribute values).
-  function escapeAttr(s: string): string {
-    return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  function detailAttr(data: {
-    kind: "track" | "artist" | "album";
-    name: string;
-    sublabel?: string | null;
-    imageUrl?: string | null;
-    stat?: string | null;
-    spotifyUrl?: string | null;
-    id?: string | null;
-    albumId?: string | null;
-  }): string {
-    return escapeAttr(JSON.stringify(data));
-  }
-
-  function artHtml(item: RankedItem, cls: string, fallbackCls: string): string {
-    if (item.imageUrl) return `<img class="${cls}" src="${item.imageUrl}" alt="" loading="lazy" />`;
-    return `<span class="${cls} ${fallbackCls}">${escapeHtml(item.name.charAt(0).toUpperCase())}</span>`;
-  }
-
-  onUnlock(async () => {
-    void fetchNowPlaying();
-    let nowPlayingInterval = window.setInterval(fetchNowPlaying, 15_000);
-    document.addEventListener("visibilitychange", () => {
-      window.clearInterval(nowPlayingInterval);
-      if (!document.hidden) {
-        void fetchNowPlaying();
-        nowPlayingInterval = window.setInterval(fetchNowPlaying, 15_000);
-      }
-    });
-
-    const recentRes = await fetch(`${import.meta.env.BASE_URL}data/recent-plays.json`);
-    if (recentRes.ok) {
-      const recent = (await recentRes.json()) as RecentPlaysData;
-      el("recent-plays").innerHTML = recent.items
-        .map(
-          (item) => `
-        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: item.name, sublabel: item.sublabel, imageUrl: item.imageUrl, spotifyUrl: item.spotifyUrl, id: item.id, albumId: item.albumId })}">
-          ${
-            item.imageUrl
-              ? `<img class="ov-track-hero-art" src="${item.imageUrl}" alt="" loading="lazy" />`
-              : `<span class="ov-track-hero-art ov-album-art--fallback">${escapeHtml(item.name.charAt(0).toUpperCase())}</span>`
-          }
-          <div class="ov-track-hero-body">
-            <span class="ov-track-hero-name">${escapeHtml(item.name)}</span>
-            <span class="ov-track-hero-artist">${escapeHtml(item.sublabel)}</span>
-          </div>
-        </div>`,
-        )
-        .join("");
-    }
-
-    const res = await fetch(`${import.meta.env.BASE_URL}data/overview.json`);
-    if (!res.ok) return;
-    const data = (await res.json()) as OverviewData;
-
-    animateBigNumber(el("hero-number"), data.totalMsAllTime, (v) => formatDuration(v));
-
-    // The hero number is a lifetime cumulative total, so it gets a subtitle
-    // that describes that span. The 30-day delta used to sit here, which read
-    // as "your all-time total moved 3% since last month" — harmless while the
-    // history was one month long and both meant the same window, nonsense
-    // once it covered three years. It now sits on the 30-day chart below,
-    // which is the thing it actually measures.
-    if (data.firstPlayDate) {
-      const since = new Date(data.firstPlayDate).toLocaleDateString("fr-FR", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
+      const first = home!.querySelector<HTMLElement>(`[data-window-panel="${key}"] [data-cover]:not([data-cover=""])`);
+      coverColor(first?.dataset.cover).then((c) => {
+        base = c;
+        setTint(c);
       });
-      // The headline reads "64 j 7 h", which is hard to hold on to. The raw
-      // minute count is the number that actually lands.
-      const minutes = formatNumber(Math.round(data.totalMsAllTime / 60000));
-      el("hero-sub").textContent =
-        `Depuis le ${since} · ${formatNumber(data.totalListeningDays)} jours d'écoute · ${minutes} minutes`;
     }
 
-    animateBigNumber(el("stat-tracks"), data.uniqueTracks, (v) => formatNumber(v));
-    animateBigNumber(el("stat-artists"), data.uniqueArtists, (v) => formatNumber(v));
-    animateBigNumber(el("stat-albums"), data.uniqueAlbums, (v) => formatNumber(v));
-
-    // "30 derniers jours" is only honest once the tracker has actually been
-    // running that long — otherwise it silently means "since tracking started"
-    // and looks like missing/wrong data next to Spotify's own lifetime stats.
-    const coverageDays = data.firstPlayDate ? (Date.now() - Date.parse(data.firstPlayDate)) / 86_400_000 : null;
-
-    const windowSuffix =
-      coverageDays === null
-        ? ""
-        : coverageDays >= 30
-          ? " (30 derniers jours)"
-          : coverageDays >= 1
-            ? ` (depuis le début du suivi — ${Math.floor(coverageDays)} j)`
-            : ` (depuis le début du suivi — ${Math.max(1, Math.round(coverageDays * 24))} h)`;
-
-    el("top-artists-label").textContent = `Top artistes${windowSuffix}`;
-    el("top-tracks-label").textContent = `Top titres${windowSuffix}`;
-    el("top-albums-label").textContent = `Top albums${windowSuffix}`;
-    const chartIs30d = coverageDays !== null && coverageDays >= 30;
-    el("chart-period").textContent = chartIs30d ? "30 derniers jours" : "depuis le début du suivi";
-
-    // Only meaningful when the chart really is the last 30 days.
-    const delta = data.deltas.last30dVsPrevious30dPct;
-    if (chartIs30d && delta !== null) {
-      const deltaEl = el("chart-delta");
-      deltaEl.textContent = `${delta >= 0 ? "+" : ""}${formatPercent(delta)} vs 30 j précédents`;
-      deltaEl.classList.add(delta >= 0 ? "is-up" : "is-down");
+    for (const chip of home.querySelectorAll<HTMLElement>("[data-window]")) {
+      chip.addEventListener("click", () => activate(chip.dataset.window!));
+    }
+    for (const tile of home.querySelectorAll<HTMLElement>(".shortcut")) {
+      tile.addEventListener("pointerenter", () => {
+        const url = tile.dataset.cover;
+        if (url) coverColor(url).then(setTint);
+        else setTint(base);
+      });
+      tile.addEventListener("pointerleave", () => setTint(base));
     }
 
-    // Only reachable on a fresh install, before the historical export is
-    // imported. It used to point at "Aperçu longue durée" for the long view;
-    // that section is gone now that the export is the long view.
-    if (coverageDays !== null && coverageDays < 30) {
-      const note = el("coverage-note");
-      note.hidden = false;
-      note.textContent =
-        "Ce total ne couvre que le suivi précis démarré récemment. Importe ton export " +
-        "Spotify (Extended Streaming History) pour remonter tout ton historique.";
-    }
+    // Default period chosen in Paramètres.
+    let start = "last30d";
+    try {
+      const prefs = JSON.parse(localStorage.getItem("spotlightify:prefs") || "{}");
+      if (home.querySelector(`[data-window-panel="${prefs.period}"]`)) start = prefs.period;
+    } catch {}
+    activate(start);
+  }
 
-    const w = data.windows.last30d;
-
-    // Top-3 tracks as hero cards with big artwork, the rest as a list.
-    el("top-tracks-hero").innerHTML = w.topTracks
-      .slice(0, 3)
-      .map(
-        (t) => `
-        <div class="ov-track-hero" data-detail="${detailAttr({ kind: "track", name: t.name, sublabel: t.sublabel, imageUrl: t.imageUrl, stat: `${formatNumber(t.minutes)} min écoutées`, spotifyUrl: t.spotifyUrl, id: t.id, albumId: t.albumId })}">
-          ${artHtml(t, "ov-track-hero-art", "ov-album-art--fallback")}
-          <div class="ov-track-hero-body">
-            <span class="ov-track-hero-name">${escapeHtml(t.name)}</span>
-            ${t.sublabel ? `<span class="ov-track-hero-artist">${escapeHtml(t.sublabel)}</span>` : ""}
-            <span class="ov-track-hero-min tabular">${formatNumber(t.minutes)} min</span>
-          </div>
-        </div>`,
-      )
-      .join("");
-
-    renderTopList(
-      el("top-tracks"),
-      w.topTracks.slice(3, 12).map((t) => ({
-        label: t.name,
-        sublabel: t.sublabel,
-        value: t.minutes,
-        imageUrl: t.imageUrl,
-        spotifyUrl: t.spotifyUrl,
-        kind: "track",
-        id: t.id,
-        albumId: t.albumId,
-      })),
-      (n) => `${formatNumber(n)} min`,
-    );
-
-    // Albums as a big cover grid.
-    el("top-albums").innerHTML = w.topAlbums
-      .slice(0, 8)
-      .map(
-        (a) => `
-        <div class="ov-album" data-detail="${detailAttr({ kind: "album", name: a.name, sublabel: a.sublabel, imageUrl: a.imageUrl, stat: `${formatNumber(a.minutes)} min écoutées`, spotifyUrl: a.spotifyUrl, id: a.id })}">
-          ${artHtml(a, "ov-album-art", "ov-album-art--fallback")}
-          <span class="ov-album-name">${escapeHtml(a.name)}</span>
-          <span class="ov-album-sub">${a.sublabel ? escapeHtml(a.sublabel) + " · " : ""}${formatNumber(a.minutes)} min</span>
-        </div>`,
-      )
-      .join("");
-
-    // Artist rail with photo + minutes badge (gold badge for #1, ref-style).
-    el("artist-rail").innerHTML = w.topArtists
-      .slice(0, 8)
-      .map(
-        (a, i) => `
-        <li class="ov-artist" data-detail="${detailAttr({ kind: "artist", name: a.name, stat: `${formatNumber(a.minutes)} min écoutées`, imageUrl: a.imageUrl, spotifyUrl: a.spotifyUrl, id: a.id })}">
-          ${artHtml(a, "ov-artist-pic", "ov-artist-pic--fallback")}
-          <span class="ov-artist-name">${escapeHtml(a.name)}</span>
-          <span class="ov-artist-badge${i === 0 ? " is-gold" : ""}">${formatNumber(a.minutes)} min</span>
-        </li>`,
-      )
-      .join("");
-
-    // Daily-minutes area chart, dashboard-style.
-    const trendsRes = await fetch(`${import.meta.env.BASE_URL}data/trends.json`);
-    if (trendsRes.ok) {
-      const trends = (await trendsRes.json()) as TrendsData;
-      const daily = trends.daily.slice(-30);
-      renderTrendLine(
-        el("daily-chart"),
-        [{ name: "Minutes", points: daily.map((p) => ({ date: new Date(p.date), value: p.minutes })) }],
-        (n) => `${formatNumber(n)} min`,
-        { height: 230, area: true },
-      );
-    }
-
-    // Gradient highlight card: total recorded plays.
-    const metaRes = await fetch(`${import.meta.env.BASE_URL}data/meta.json`);
-    if (metaRes.ok) {
-      const meta = (await metaRes.json()) as MetaData;
-      animateBigNumber(el("gc-number"), meta.recordCount, (v) => formatNumber(v));
-    }
-
-  });
+  document.addEventListener("astro:page-load", init);
 </script>

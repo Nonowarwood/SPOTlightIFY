@@ -1,0 +1,185 @@
+---
+// Bottom bar. Shows what Spotify is playing right now (live, from the
+// /api/now-playing Pages Function), "En pause" when it's paused, and
+// otherwise your last recorded play with how long ago it was.
+// Persisted across navigations, so the progress keeps running.
+import Icon from "./Icon.astro";
+import Cover from "./Cover.astro";
+import { albumHref, artistHref, meta, recentPlays } from "../../lib/app-data";
+
+const last = recentPlays.items[0];
+const lastAt = meta.dateRangeEnd ? Date.parse(meta.dateRangeEnd) : null;
+// The title opens the album's page and the artist theirs, when the site has
+// them; "Ouvrir dans Spotify" always opens the track itself.
+const titleHref = albumHref(last?.albumId) ?? last?.spotifyUrl ?? null;
+const artistLink = last?.sublabel ? artistHref(null, last.sublabel.split(",")[0]!.trim()) : null;
+const external = (href: string | null) => (href?.startsWith("http") ? { target: "_blank", rel: "noopener" } : {});
+---
+<footer class="player" transition:persist="player" data-mode="last" data-last-at={lastAt ?? ""}>
+  <div class="player-track">
+    <Cover src={last?.imageUrl} size={56} class="player-cover" eager />
+    <div class="player-text">
+      <a class="player-title" href={titleHref ?? undefined} {...external(titleHref)}>{last?.name ?? "Rien pour l’instant"}</a>
+      <a class="player-artist" href={artistLink ?? undefined} {...external(artistLink)}>{last?.sublabel ?? ""}</a>
+    </div>
+  </div>
+
+  <div class="player-center">
+    <p class="player-status">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="player-status-text">Dernière écoute</span>
+    </p>
+    <div class="player-progress" aria-hidden="true">
+      <span class="t-cur">0:00</span>
+      <span class="bar"><span class="bar-fill"></span></span>
+      <span class="t-dur">0:00</span>
+    </div>
+  </div>
+
+  <div class="player-right">
+    <a class="pill-btn player-open" href={last?.spotifyUrl ?? undefined} target="_blank" rel="noopener">
+      <Icon name="external" size={16} /> Ouvrir dans Spotify
+    </a>
+  </div>
+</footer>
+
+<script>
+  import type { NowPlayingData } from "../../lib/data-types";
+  import { formatAgo, formatTrackTime } from "../../lib/format";
+
+  const POLL_MS = 15_000;
+  // Dev goes through the relay in astro.config.mjs, which can only answer
+  // the trailing-slash form of the path.
+  const NOW_PLAYING_URL = import.meta.env.DEV ? "/api/now-playing/" : "/api/now-playing";
+  const bar = document.querySelector<HTMLElement>(".player")!;
+  const $ = <T extends Element>(sel: string) => bar.querySelector<T>(sel)!;
+  const cover = $<HTMLElement>(".player-cover");
+  const title = $<HTMLAnchorElement>(".player-title");
+  const artist = $<HTMLAnchorElement>(".player-artist");
+  const status = $<HTMLElement>(".player-status-text");
+  const open = $<HTMLAnchorElement>(".player-open");
+  const cur = $<HTMLElement>(".t-cur");
+  const dur = $<HTMLElement>(".t-dur");
+  const fill = $<HTMLElement>(".bar-fill");
+
+  // Fallback captured from the build, restored whenever nothing is live.
+  const fallback = {
+    cover: cover.innerHTML,
+    title: title.textContent ?? "",
+    titleHref: title.getAttribute("href"),
+    artist: artist.textContent ?? "",
+    artistHref: artist.getAttribute("href"),
+    openHref: open.getAttribute("href"),
+    at: Number(bar.dataset.lastAt) || null,
+  };
+
+  // Albums and artists that have a page on the site (fetched once).
+  type PageIndex = { albums: string[]; artists: Record<string, string> };
+  let pageIndex: Promise<PageIndex | null> | null = null;
+  const loadIndex = () =>
+    (pageIndex ??= fetch("/player-index.json")
+      .then((r) => r.json() as Promise<PageIndex>)
+      .catch(() => null));
+
+  let live: { data: NowPlayingData; at: number } | null = null;
+  let timer: number | undefined;
+
+  function setCover(url: string | null | undefined) {
+    cover.innerHTML = url ? `<img src="${url}" alt="" crossorigin="anonymous">` : fallback.cover;
+  }
+
+  function setHref(a: HTMLAnchorElement, href: string | null | undefined) {
+    if (href) a.setAttribute("href", href);
+    else a.removeAttribute("href");
+    if (href?.startsWith("http")) {
+      a.target = "_blank";
+      a.rel = "noopener";
+    } else {
+      a.removeAttribute("target");
+      a.removeAttribute("rel");
+    }
+  }
+
+  async function setLiveLinks(data: NowPlayingData) {
+    // The live function only sends trackUrl once this version is deployed;
+    // until then, a Spotify search finds the track.
+    const trackUrl = data.trackUrl ?? `https://open.spotify.com/search/${encodeURIComponent(`${data.track} ${data.artist ?? ""}`)}`;
+    setHref(open, trackUrl);
+    setHref(title, trackUrl);
+    setHref(artist, null);
+    const index = await loadIndex();
+    if (!index || live?.data.track !== data.track) return;
+    if (data.albumId && index.albums.includes(data.albumId)) setHref(title, `/album/${data.albumId}/`);
+    const artistId = data.artist ? index.artists[data.artist.split(",")[0]!.trim()] : undefined;
+    if (artistId) setHref(artist, `/artiste/${artistId}/`);
+  }
+
+  function updateAgo() {
+    status.textContent = fallback.at ? `Dernière écoute · ${formatAgo(fallback.at)}` : "Dernière écoute";
+  }
+
+  function showFallback() {
+    if (bar.dataset.mode !== "last" || !cover.querySelector("img, .cover-empty")) {
+      cover.innerHTML = fallback.cover;
+      title.textContent = fallback.title;
+      artist.textContent = fallback.artist;
+      setHref(title, fallback.titleHref);
+      setHref(artist, fallback.artistHref);
+      setHref(open, fallback.openHref);
+    }
+    bar.dataset.mode = "last";
+    updateAgo();
+  }
+
+  function tick() {
+    if (!live) return;
+    const { data, at } = live;
+    const duration = data.durationMs ?? 0;
+    const progress = Math.min(duration, (data.progressMs ?? 0) + (data.isPlaying ? Date.now() - at : 0));
+    cur.textContent = formatTrackTime(progress);
+    dur.textContent = formatTrackTime(duration);
+    fill.style.width = duration ? `${(progress / duration) * 100}%` : "0";
+    // Track over: ask again now rather than sit on a full bar.
+    if (data.isPlaying && duration && progress >= duration) poll();
+  }
+
+  async function poll() {
+    window.clearTimeout(timer);
+    try {
+      const res = await fetch(NOW_PLAYING_URL, { cache: "no-store" });
+      const data = (await res.json()) as NowPlayingData;
+      if (data.track) {
+        const changed = live?.data.track !== data.track || live?.data.artist !== data.artist;
+        live = { data, at: Date.now() };
+        bar.dataset.mode = data.isPlaying ? "playing" : "paused";
+        if (changed) {
+          setCover(data.albumArt);
+          title.textContent = data.track;
+          artist.textContent = data.artist ?? "";
+          void setLiveLinks(data);
+        }
+        status.textContent = data.isPlaying ? "En cours de lecture" : "En pause";
+        tick();
+      } else {
+        live = null;
+        showFallback();
+      }
+    } catch {
+      // Offline or the function is unavailable (e.g. plain `astro dev`
+      // without the proxy): keep whatever is on screen.
+      if (!live) showFallback();
+    }
+    if (document.visibilityState === "visible") timer = window.setTimeout(poll, POLL_MS);
+  }
+
+  updateAgo();
+  poll();
+  window.setInterval(() => {
+    if (live) tick();
+    else updateAgo();
+  }, 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") poll();
+    else window.clearTimeout(timer);
+  });
+</script>
