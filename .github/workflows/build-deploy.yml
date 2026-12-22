@@ -46,10 +46,12 @@ jobs:
           PUBLIC_PASSPHRASE_HASH: ${{ secrets.PUBLIC_PASSPHRASE_HASH }}
         run: npm run build
 
+      # cloudflare/pages-action was removed from GitHub (builds failed from
+      # 2026-09-27 with "Unable to resolve action"); wrangler-action is
+      # Cloudflare's supported replacement for Pages deploys.
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/pages-action@v1
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          projectName: spotlightify
-          directory: dist
+          command: pages deploy dist --project-name=spotlightify --branch=main
