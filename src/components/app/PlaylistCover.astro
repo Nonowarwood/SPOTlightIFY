@@ -12,8 +12,9 @@ interface Props {
   class?: string;
 }
 const { title, hue, size, class: className } = Astro.props;
-// "Top 50 du mois" → big "Top 50", small "du mois"; "Cette semaine" stays whole.
-const match = title.match(/^(Top \d+)\s+(.*)$/);
+// "Top 50 du mois" → big "Top 50", small "du mois"; "juin 2026" → "juin",
+// "2026"; "Cette semaine" stays whole.
+const match = title.match(/^(Top \d+)\s+(.*)$/) ?? title.match(/^(\S+)\s+(\d{4})$/);
 const big = match ? match[1] : title;
 const small = match ? match[2] : "";
 const sizeVar = size !== undefined ? `--cover-size:${typeof size === "number" ? `${size}px` : size};` : "";

@@ -7,7 +7,7 @@ import PlaylistCover from "../../components/app/PlaylistCover.astro";
 import Icon from "../../components/app/Icon.astro";
 import Logo from "../../components/app/Logo.astro";
 import Tracklist from "../../components/app/Tracklist.astro";
-import { albumHref, artistHref, playlists } from "../../lib/app-data";
+import { playlists, trackRows } from "../../lib/app-data";
 import { formatHours, formatNumber, formatTotal } from "../../lib/format";
 import type { Playlist } from "../../lib/data-types";
 
@@ -16,22 +16,11 @@ export function getStaticPaths() {
 }
 
 const { playlist } = Astro.props as { playlist: Playlist };
-const { title, description, hue, tracks, totalDurationMs } = playlist;
+const { title, description, hue, tracks, totalDurationMs, movedOver } = playlist;
 const tint = `hsl(${hue} 52% 36%)`;
 const first = tracks[0];
 const totalPlays = tracks.reduce((sum, t) => sum + t.plays, 0);
 const totalMinutes = tracks.reduce((sum, t) => sum + t.minutes, 0);
-const rows = tracks.map((t) => ({
-  name: t.name,
-  href: t.spotifyUrl,
-  sub: t.artist,
-  subHref: artistHref(t.artistId, t.artist),
-  imageUrl: t.imageUrl,
-  album: t.album,
-  albumHref: albumHref(t.albumId),
-  durationMs: t.durationMs,
-  plays: t.plays,
-}));
 ---
 <AppShell title={title} tint={tint}>
   <div class="entity" data-entity>
@@ -64,12 +53,18 @@ const rows = tracks.map((t) => ({
           <Icon name="play" size={28} />
         </a>
       )}
+      {movedOver && (
+        <p class="move-legend">
+          <span class="tl-move up">↑</span> <span class="tl-move down">↓</span> places gagnées ou perdues {movedOver}
+          <span class="move-new"><span class="tl-move new">●</span> nouveau</span>
+        </p>
+      )}
     </div>
 
     {tracks.length === 0 ? (
       <p class="empty-note">Pas encore d’écoute sur cette période.</p>
     ) : (
-      <Tracklist rows={rows} label={title} />
+      <Tracklist rows={trackRows(tracks)} label={title} />
     )}
   </div>
   </div>

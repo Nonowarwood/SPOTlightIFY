@@ -1,164 +1,63 @@
-import type { AlbumImageCache, RawPlay } from "./lib/types.ts";
-import { effectiveMsPlayed } from "./lib/types.ts";
-import { trackId, trackUrl } from "./lib/spotify-links.ts";
-import type { RecordsData, RankedItem } from "../../src/lib/data-types.ts";
+import type { Play } from "./lib/types.ts";
+import { effectiveMsPlayed, isCountedPlay } from "./lib/types.ts";
+import { addDays, parisDay } from "./lib/paris-time.ts";
+import type { RecordsData } from "../../src/lib/data-types.ts";
 
 const SESSION_GAP_MS = 30 * 60 * 1000; // a new session starts after 30 min of silence
 
-interface Streaks {
-  longest: number;
-  current: number;
-  /** Bounds of the longest run, so "296 j" can say *which* 296 days. */
-  longestStart: string | null;
-  longestEnd: string | null;
-  currentStart: string | null;
+export interface Streak {
+  days: number;
+  start: string;
+  end: string;
 }
 
-function buildStreaks(days: Set<string>): Streaks {
-  const sorted = [...days].sort();
-  if (sorted.length === 0) {
-    return { longest: 0, current: 0, longestStart: null, longestEnd: null, currentStart: null };
-  }
-
-  let longest = 1;
-  let running = 1;
-  let runStart = 0;
-  let longestStartIdx = 0;
-  let longestEndIdx = 0;
-  for (let i = 1; i < sorted.length; i++) {
-    const prev = new Date(sorted[i - 1]!);
-    const curr = new Date(sorted[i]!);
-    const diffDays = Math.round((curr.getTime() - prev.getTime()) / 86_400_000);
-    if (diffDays === 1) {
-      running++;
-      if (running > longest) {
-        longest = running;
-        longestStartIdx = runStart;
-        longestEndIdx = i;
-      }
+/** Runs of consecutive days with at least one play that counts, oldest first. */
+export function streaks(plays: Play[]): Streak[] {
+  const runs: Streak[] = [];
+  for (const day of [...new Set(plays.filter(isCountedPlay).map((p) => p.day))].sort()) {
+    const run = runs[runs.length - 1];
+    if (run && addDays(run.end, 1) === day) {
+      run.end = day;
+      run.days++;
     } else {
-      running = 1;
-      runStart = i;
+      runs.push({ days: 1, start: day, end: day });
     }
   }
-
-  // Current streak: walk back from the most recent day while consecutive.
-  let current = 1;
-  for (let i = sorted.length - 1; i > 0; i--) {
-    const prev = new Date(sorted[i - 1]!);
-    const curr = new Date(sorted[i]!);
-    const diffDays = Math.round((curr.getTime() - prev.getTime()) / 86_400_000);
-    if (diffDays === 1) current++;
-    else break;
-  }
-  // If the most recent listening day isn't today or yesterday, the streak is over.
-  const lastDay = new Date(sorted[sorted.length - 1]!);
-  const daysSinceLast = Math.round((Date.now() - lastDay.getTime()) / 86_400_000);
-  if (daysSinceLast > 1) current = 0;
-
-  return {
-    longest,
-    current,
-    longestStart: sorted[longestStartIdx] ?? null,
-    longestEnd: sorted[longestEndIdx] ?? null,
-    currentStart: current > 0 ? sorted[sorted.length - current] ?? null : null,
-  };
+  return runs;
 }
 
-function buildDiscovery(plays: RawPlay[]): { month: string; newArtists: number; newTracks: number }[] {
-  const firstArtistMonth = new Map<string, string>();
-  const firstTrackMonth = new Map<string, string>();
+export const longestStreak = (plays: Play[]): Streak | null =>
+  streaks(plays).reduce<Streak | null>((best, run) => (!best || run.days > best.days ? run : best), null);
 
+/** Longest run of plays without 30 min of silence. A play is stamped when it
+ *  ends, so it started `duration` earlier; and it can't have lasted longer
+ *  than the time since the one before it ended. */
+function longestSessionMinutes(plays: Play[]): number {
+  let longest = 0;
+  let session = 0;
+  let previousEnd = -Infinity;
   for (const p of plays) {
-    const month = p.played_at.slice(0, 7);
-    if (!firstArtistMonth.has(p.artist_name)) firstArtistMonth.set(p.artist_name, month);
-    if (!firstTrackMonth.has(p.track_uri)) firstTrackMonth.set(p.track_uri, month);
-  }
-
-  const byMonth = new Map<string, { newArtists: number; newTracks: number }>();
-  for (const month of firstArtistMonth.values()) {
-    const entry = byMonth.get(month) ?? { newArtists: 0, newTracks: 0 };
-    entry.newArtists++;
-    byMonth.set(month, entry);
-  }
-  for (const month of firstTrackMonth.values()) {
-    const entry = byMonth.get(month) ?? { newArtists: 0, newTracks: 0 };
-    entry.newTracks++;
-    byMonth.set(month, entry);
-  }
-
-  return [...byMonth.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, counts]) => ({ month, ...counts }));
-}
-
-function buildMostReplayed(plays: RawPlay[], albumImageCache: AlbumImageCache): RankedItem[] {
-  const counts = new Map<string, { count: number; sample: RawPlay }>();
-  for (const p of plays) {
-    const key = `${p.track_name}__${p.artist_name}`;
-    const entry = counts.get(key) ?? { count: 0, sample: p };
-    entry.count++;
-    counts.set(key, entry);
-  }
-  return [...counts.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 15)
-    .map(({ count, sample }) => ({
-      name: sample.track_name,
-      sublabel: sample.artist_name,
-      minutes: count,
-      imageUrl: sample.album_id ? albumImageCache[sample.album_id]?.imageUrl ?? null : null,
-      spotifyUrl: sample.track_uri ? trackUrl(sample.track_uri) : null,
-      id: sample.track_uri ? trackId(sample.track_uri) : null,
-      albumId: sample.album_id,
-    }));
-}
-
-function buildLongestSession(plays: RawPlay[]): number {
-  if (plays.length === 0) return 0;
-  const sorted = [...plays].sort((a, b) => a.played_at.localeCompare(b.played_at));
-
-  let longestMs = 0;
-  let sessionMs = 0;
-  let prevEndMs: number | null = null;
-
-  for (const p of sorted) {
-    const startMs = Date.parse(p.played_at);
     const duration = effectiveMsPlayed(p);
-    if (prevEndMs !== null && startMs - prevEndMs > SESSION_GAP_MS) {
-      longestMs = Math.max(longestMs, sessionMs);
-      sessionMs = 0;
-    }
-    sessionMs += duration;
-    prevEndMs = startMs + duration;
+    const silence = p.t - duration - previousEnd;
+    session = silence > SESSION_GAP_MS ? duration : session + Math.min(duration, p.t - previousEnd);
+    longest = Math.max(longest, session);
+    previousEnd = p.t;
   }
-  longestMs = Math.max(longestMs, sessionMs);
-
-  return Math.round(longestMs / 60000);
+  return Math.round(longest / 60000);
 }
 
-export function buildRecords(plays: RawPlay[], albumImageCache: AlbumImageCache): RecordsData {
-  const days = new Set(plays.map((p) => p.played_at.slice(0, 10)));
-  const streaks = buildStreaks(days);
-
-  const historicalPlays = plays.filter((p) => p.source === "historical" && p.skipped !== null);
-  const skipRate =
-    historicalPlays.length === 0
-      ? null
-      : historicalPlays.filter((p) => p.skipped).length / historicalPlays.length;
+export function buildRecords(plays: Play[], now = Date.now()): RecordsData {
+  const longest = longestStreak(plays);
+  const last = streaks(plays).at(-1);
+  // Over once a whole day has gone by without a play.
+  const today = parisDay(now);
+  const current = last && (last.end === today || last.end === addDays(today, -1)) ? last : null;
 
   return {
-    longestStreakDays: streaks.longest,
-    currentStreakDays: streaks.current,
-    longestStreakStart: streaks.longestStart,
-    longestStreakEnd: streaks.longestEnd,
-    currentStreakStart: streaks.currentStart,
-    skipRate,
-    // The rate only counts plays that actually report skip state, so the
-    // page can say what it was measured on instead of implying "everything".
-    skipRateSampleSize: historicalPlays.length,
-    discoveryByMonth: buildDiscovery(plays),
-    mostReplayed: buildMostReplayed(plays, albumImageCache),
-    longestSessionMinutes: buildLongestSession(plays),
+    longestStreakDays: longest?.days ?? 0,
+    longestStreakStart: longest?.start ?? null,
+    longestStreakEnd: longest?.end ?? null,
+    currentStreakDays: current?.days ?? 0,
+    longestSessionMinutes: longestSessionMinutes(plays),
   };
 }

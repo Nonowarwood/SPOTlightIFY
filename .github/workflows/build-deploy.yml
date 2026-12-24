@@ -1,11 +1,10 @@
 name: Build and deploy
 
 on:
-  schedule:
-    # Floor allowed by GitHub Actions (5 min) — mostly a safety-net rebuild;
-    # the real driver is spotlightify-data's poll-recently-played workflow
-    # nudging this one via workflow_dispatch whenever new plays land.
-    - cron: "*/5 * * * *"
+  # No schedule here on purpose: GitHub switches scheduled workflows off after
+  # 60 days without a commit in a public repo, which froze the site from
+  # August to December 2026. The private data repo starts this one instead:
+  # its poller when new plays land, and its health check every night.
   workflow_dispatch: {}
   push:
     branches: [main]
@@ -22,16 +21,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout site repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout private data repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Nonowarwood/spotlightify-data
           token: ${{ secrets.DATA_REPO_PAT }}
           path: data-source
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -48,7 +47,7 @@ jobs:
       # 2026-09-27 with "Unable to resolve action"); wrangler-action is
       # Cloudflare's supported replacement for Pages deploys.
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

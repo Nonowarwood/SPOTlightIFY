@@ -1,133 +1,65 @@
 // Shapes of the aggregate JSON files under public/data/*.json, generated at
-// build time by scripts/aggregate/. Shared between the aggregation script and
-// the client-side page scripts that fetch these files after the gate unlocks.
+// build time by scripts/aggregate/ and read by the pages as they render.
 //
 // IMPORTANT: nothing in this file's shapes should ever carry a raw per-event
 // array with individual timestamps — that data must stay in the private
 // spotlightify-data repo. See scripts/aggregate/index.ts's size tripwire.
+//
+// Everywhere below, `plays` counts plays of 30 s or more (Spotify's own
+// threshold) and is what every ranking is sorted by; `minutes` adds up all
+// the listening, shorter plays included.
 
-export interface RankedItem {
+export interface ArtistRank {
+  id: string | null;
   name: string;
-  sublabel?: string;
+  plays: number;
   minutes: number;
-  /** Plays of 30 s or more. */
-  plays?: number;
-  imageUrl?: string | null;
-  /** open.spotify.com link for this track/artist/album, when its id is known. */
-  spotifyUrl?: string | null;
-  /** Bare Spotify id of this item itself (track/artist/album depending on
-   *  context) — used to look up richer info in catalog-details.json. */
-  id?: string | null;
-  /** Tracks only: the parent album's id, to look up release date/duration/
-   *  track position from catalog-details.json's albums map. */
-  albumId?: string | null;
+  imageUrl: string | null;
+  spotifyUrl: string | null;
 }
 
-export interface OverviewWindow {
-  topArtists: RankedItem[];
-  topTracks: RankedItem[];
-  topAlbums: RankedItem[];
+export interface AlbumRank {
+  id: string | null;
+  name: string;
+  artist: string;
+  plays: number;
+  minutes: number;
+  imageUrl: string | null;
+  spotifyUrl: string | null;
 }
 
-export interface OverviewData {
-  totalMsAllTime: number;
-  totalMsByYear: Record<string, number>;
-  uniqueTracks: number;
-  uniqueArtists: number;
-  uniqueAlbums: number;
-  firstPlayDate: string | null;
-  totalListeningDays: number;
-  windows: {
-    last7d: OverviewWindow;
-    last30d: OverviewWindow;
-    last365d: OverviewWindow;
-    allTime: OverviewWindow;
-  };
-  deltas: {
-    last7dVsPrevious7dPct: number | null;
-    last30dVsPrevious30dPct: number | null;
-  };
+export type WindowKey = "last30d" | "last365d" | "allTime";
+
+/** Top artists and albums of each period of the home page. */
+export interface TopsData {
+  windows: Record<WindowKey, { artists: ArtistRank[]; albums: AlbumRank[] }>;
 }
 
 export interface TrendsData {
-  daily: { date: string; minutes: number }[];
+  /** Every month since the first play, empty ones at zero. */
   monthly: { month: string; minutes: number }[];
-  rollingAverage28d: { date: string; minutes: number }[];
 }
 
 export interface HeatmapData {
   calendar: { date: string; minutes: number }[];
   /** [dayOfWeek 0=Mon..6=Sun][hour 0..23] = minutes, over all history */
   hourDayMatrix: number[][];
-  /** Same shape, restricted to the week in progress. Resets every Monday:
-   *  the aggregation reruns on each build, so the boundary simply moves. */
-  hourDayMatrixThisWeek: number[][];
-  /** Monday of the week in progress, YYYY-MM-DD in Paris time. */
-  weekStart: string;
-}
-
-export type ArtistWindowKey = "last30d" | "last365d" | "allTime";
-
-export interface ArtistRank {
-  name: string;
-  minutes: number;
-  /** Number of plays, shown alongside minutes — a short track played 200
-   *  times and a long one played 20 can total the same listening time. */
-  plays: number;
-  imageUrl: string | null;
-  spotifyUrl: string | null;
-  id: string | null;
-}
-
-/** Backs the Artistes page: a deeper ranking than the Overview's top-15 rail,
- *  in its own file so the Overview doesn't pay for data it never shows. */
-export interface ArtistsData {
-  windows: Record<ArtistWindowKey, ArtistRank[]>;
-  /** Distinct artists across all history, for the page's subtitle. */
-  totalArtists: number;
-}
-
-export interface GenresData {
-  topGenres: { name: string; minutes: number }[];
-  byYear: Record<string, { name: string; minutes: number }[]>;
-  /** Share of listening minutes whose artist has known genres, 0–1. The
-   *  Last.fm cache backfills over days, so the ranking speaks for only part
-   *  of the library and says so on the page. */
-  coverage: number;
-}
-
-export interface SoundData {
-  /** True only when the averages rest on enough of your listening to mean
-   *  something — see MIN_COVERAGE in scripts/aggregate/sound.ts. */
-  available: boolean;
-  avgEnergy?: number;
-  avgValence?: number;
-  avgDanceability?: number;
-  /** Share of plays the averages were computed from, 0–1. Always present, so
-   *  the page can explain *why* the mood analysis is unavailable rather than
-   *  just hiding it. */
-  coverage: number;
-  /** Distinct tracks with audio-features, and distinct tracks overall. */
-  tracksCovered: number;
-  tracksTotal: number;
 }
 
 export interface RecordsData {
   longestStreakDays: number;
-  currentStreakDays: number;
   /** Bounds of the longest run (YYYY-MM-DD), so the figure can name its dates. */
   longestStreakStart: string | null;
   longestStreakEnd: string | null;
-  /** Day the current run began; null when there is no run in progress. */
-  currentStreakStart: string | null;
-  /** null when no historical-source data with a real skip flag has been imported yet. */
-  skipRate: number | null;
-  /** Plays the skip rate was measured on — the live poller doesn't report
-   *  skip state, so this is well below the total play count. */
-  skipRateSampleSize: number;
-  discoveryByMonth: { month: string; newArtists: number; newTracks: number }[];
-  mostReplayed: RankedItem[];
+  currentStreakDays: number;
   longestSessionMinutes: number;
+}
+
+/** Two weeks or more without any recorded play (YYYY-MM-DD, inclusive). */
+export interface DataGap {
+  from: string;
+  to: string;
+  days: number;
 }
 
 export interface MetaData {
@@ -135,12 +67,17 @@ export interface MetaData {
   recordCount: number;
   dateRangeStart: string | null;
   dateRangeEnd: string | null;
-  soundAvailable: boolean;
+  gaps: DataGap[];
+  /** Problems found by spotlightify-data's daily health check, in plain
+   *  French; empty when everything works. */
+  alerts: string[];
+  /** When that check last ran; null before its first run. */
+  checkedAt: string | null;
 }
 
-/** Most-recent-first list of individual plays for the "Dernières écoutes"
- *  Overview section. Deliberately excludes played_at/any timestamp — this is
- *  the one place in the pipeline that exposes an ordered sequence of
+/** Most-recent-first list of individual plays for the player bar and the
+ *  "Écoutés récemment" shelf. Deliberately excludes played_at/any timestamp —
+ *  this is the one place in the pipeline that exposes an ordered sequence of
  *  individual plays (title/artist/cover only), a conscious, narrow exception
  *  to the aggregate-only rule at the top of this file. */
 export interface RecentPlaysData {
@@ -162,41 +99,12 @@ export interface RecentPlaysData {
   }[];
 }
 
-/** Compact lookup of richer catalog metadata (label/release date/tracklist
- *  for albums, genres for artists) for the product-sheet detail view — kept
- *  separate from the ranked-item lists above (rather than embedded in each)
- *  since the same album/artist often repeats across several windows/lists;
- *  a shared lookup avoids duplicating its tracklist every time. Only
- *  contains entries for items that actually appear somewhere on the site
- *  right now (see scripts/aggregate/catalog-details.ts), not the full
- *  historical cache — keeps this file small regardless of how large that
- *  cache grows over time.
- *
- *  Artists carry genres only (sourced from the existing Last.fm-based
- *  cache, see genres.ts) — Spotify's own popularity/follower counts aren't
- *  available: this app's access tier strips them from the single-artist
- *  endpoint entirely (confirmed empirically), and there's no equivalent on
- *  Last.fm worth conflating with them. */
-export interface CatalogDetailsData {
-  albums: Record<
-    string,
-    {
-      name: string;
-      label: string | null;
-      releaseDate: string;
-      releaseDatePrecision: string;
-      totalTracks: number;
-      imageUrl: string | null;
-      tracks: { id: string; name: string; durationMs: number; trackNumber: number }[];
-    }
-  >;
-  artists: Record<string, { genres: string[] }>;
-}
-
 /** Live status from the Cloudflare Pages Function at /api/now-playing —
  *  not part of the aggregate pipeline, fetched directly by the client. */
 export interface NowPlayingData {
   isPlaying: boolean;
+  /** Spotify couldn't be reached: unknown, rather than "nothing playing". */
+  unavailable?: boolean;
   track?: string;
   artist?: string;
   album?: string;
@@ -207,8 +115,7 @@ export interface NowPlayingData {
   albumId?: string | null;
 }
 
-/** One row of a generated playlist (see scripts/aggregate/playlists.ts). */
-export interface PlaylistTrack {
+export interface TrackInfo {
   name: string;
   artist: string;
   artistId: string | null;
@@ -217,11 +124,18 @@ export interface PlaylistTrack {
   imageUrl: string | null;
   spotifyUrl: string | null;
   durationMs: number;
-  /** Plays of 30 s or more, Spotify's own threshold for a stream. */
-  plays: number;
-  minutes: number;
 }
 
+/** One row of a ranking of tracks. */
+export interface PlaylistTrack extends TrackInfo {
+  plays: number;
+  minutes: number;
+  /** Places gained (+) or lost (−) in the list, or "new" to it. Absent when
+   *  there is nothing solid to compare with. */
+  move?: number | "new";
+}
+
+/** A generated playlist (see scripts/aggregate/playlists.ts). */
 export interface Playlist {
   slug: string;
   title: string;
@@ -230,21 +144,31 @@ export interface Playlist {
   hue: number;
   tracks: PlaylistTrack[];
   totalDurationMs: number;
+  /** The span `move` covers ("en un an"), or null without arrows. */
+  movedOver: string | null;
 }
 
 export interface PlaylistsData {
   playlists: Playlist[];
 }
 
-/** One entry of /search-index.json (src/pages/search-index.json.ts). */
-export interface SearchEntry {
-  kind: "playlist" | "artist" | "album" | "track";
-  name: string;
-  sub: string;
-  image: string | null;
-  href: string | null;
-  /** Generated playlist covers have no image, only a hue. */
-  hue?: number;
+/** Everything you ever listened to for 30 s, most played first, behind the
+ *  search field. Tracks point into the two other lists by index. */
+export interface CatalogData {
+  artists: { name: string; id: string | null; imageUrl: string | null; plays: number }[];
+  albums: { name: string; artist: string; id: string | null; imageUrl: string | null; plays: number }[];
+  tracks: { name: string; artist: number; album: number; plays: number }[];
+}
+
+/** /search-index.json (src/pages/search-index.json.ts): the catalog above in
+ *  rows, to stay small. `art` is the last part of a Spotify image URL ("" when
+ *  there is none) and `page` is 1 when the site has a page for it. */
+export interface SearchIndex {
+  /** Playlists, years and months. */
+  lists: [name: string, sub: string, href: string, hue: number][];
+  artists: [name: string, plays: number, id: string, art: string, page: 0 | 1][];
+  albums: [name: string, artist: string, plays: number, id: string, art: string, page: 0 | 1][];
+  tracks: [name: string, artist: number, album: number, plays: number][];
 }
 
 export type PeriodKey = "last7d" | "last30d" | "last365d" | "allTime";
@@ -291,7 +215,7 @@ export interface ArtistPage {
   imageUrl: string | null;
   genres: string[];
   spotifyUrl: string;
-  /** Rank among all your artists, by listening time. */
+  /** Rank among all your artists, by plays. */
   rank: number;
   plays: number;
   minutes: number;
@@ -341,4 +265,77 @@ export interface ProfileData {
   imageUrl: string | null;
   followers: number | null;
   url: string | null;
+}
+
+/** Totals of a year or of a month. */
+export interface RecapStats {
+  minutes: number;
+  plays: number;
+  tracks: number;
+  artists: number;
+  albums: number;
+  listeningDays: number;
+  /** Artists heard for the first time; null for the very first period, where
+   *  everything is new. */
+  newArtists: number | null;
+}
+
+export interface MonthRecap extends RecapStats {
+  /** "2026-06" */
+  month: string;
+  topTracks: PlaylistTrack[];
+  topArtists: ArtistRank[];
+  topAlbums: AlbumRank[];
+}
+
+export interface YearRecap extends RecapStats {
+  year: string;
+  /** First and last day with a play. */
+  from: string;
+  to: string;
+  topTracks: PlaylistTrack[];
+  topArtists: ArtistRank[];
+  topAlbums: AlbumRank[];
+  monthly: { month: string; minutes: number }[];
+  /** The most played track of each month. */
+  monthTracks: { month: string; track: PlaylistTrack }[];
+  bestMonth: { month: string; minutes: number } | null;
+  bestDay: { day: string; minutes: number } | null;
+  /** Hour of the day (0–23) with the most listening. */
+  bestHour: number | null;
+  longestStreakDays: number;
+  /** Most played artist among those first heard that year. */
+  discovery: ArtistRank | null;
+  genres: string[];
+  /** Minutes of the year before, when both were recorded in full. */
+  previousMinutes: number | null;
+}
+
+export interface RecapsData {
+  /** Oldest first. */
+  years: YearRecap[];
+  months: MonthRecap[];
+}
+
+export interface HabitTrack extends TrackInfo {
+  /** Times it was started, however briefly. */
+  starts: number;
+  /** Times you moved on within 30 s. */
+  skips: number;
+}
+
+/** How you listen, from the Spotify export only (scripts/aggregate/habits.ts). */
+export interface HabitsData {
+  /** Last day the export covers. */
+  until: string;
+  /** Tracks started, the base of every share below. */
+  starts: number;
+  skippedShare: number;
+  shuffleShare: number;
+  devices: { name: string; minutes: number }[];
+  /** ISO country codes. */
+  countries: { code: string; minutes: number }[];
+  endings: { key: "finished" | "next" | "replaced" | "back" | "stopped"; count: number }[];
+  mostSkipped: HabitTrack[];
+  neverSkipped: HabitTrack[];
 }

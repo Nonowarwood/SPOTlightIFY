@@ -4,7 +4,8 @@
 // the Spotify sync and of the data.
 import AppShell from "../layouts/AppShell.astro";
 import Icon from "../components/app/Icon.astro";
-import { WINDOWS, meta, periods, profile } from "../lib/app-data";
+import HealthNotice from "../components/app/HealthNotice.astro";
+import { WINDOWS, lastDay, meta, periods, profile } from "../lib/app-data";
 import { formatDate, formatNumber } from "../lib/format";
 
 const ACCENTS = [
@@ -15,8 +16,7 @@ const ACCENTS = [
   { key: "menthe", label: "Menthe", color: "#6ee7a0" },
 ];
 const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
-const generated = new Date(meta.generatedAt);
-const generatedText = `${formatDate(meta.generatedAt.slice(0, 10))} à ${generated.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" })}`;
+const generatedText = new Date(meta.generatedAt).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Paris" });
 ---
 <AppShell title="Paramètres">
   <div class="settings" data-settings>
@@ -86,6 +86,8 @@ const generatedText = `${formatDate(meta.generatedAt.slice(0, 10))} à ${generat
       <div class="setting-text">
         <p>Dernière mise à jour</p>
         <p>{generatedText}. Tes écoutes sont relevées toutes les 2 minutes et le site se met à jour tout seul.</p>
+        <p>Dernière écoute relevée : <span data-last-play={meta.dateRangeEnd}>{formatDate(lastDay)}</span>.</p>
+        <HealthNotice okText="Tout fonctionne : vérifié chaque nuit." />
       </div>
     </div>
 
@@ -97,6 +99,8 @@ const generatedText = `${formatDate(meta.generatedAt.slice(0, 10))} à ${generat
 </AppShell>
 
 <script>
+  import { formatAgo } from "../lib/format";
+
   type Prefs = { accent?: string; bg?: boolean; period?: string };
   const KEY = "spotlightify:prefs";
 
@@ -146,6 +150,9 @@ const generatedText = `${formatDate(meta.generatedAt.slice(0, 10))} à ${generat
     });
 
     render();
+
+    const lastPlay = root.querySelector<HTMLElement>("[data-last-play]");
+    if (lastPlay?.dataset.lastPlay) lastPlay.textContent = formatAgo(Date.parse(lastPlay.dataset.lastPlay));
   }
 
   document.addEventListener("astro:page-load", init);

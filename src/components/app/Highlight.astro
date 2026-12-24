@@ -1,0 +1,32 @@
+---
+// One big moment of a yearly recap (track, artist, album, discovery of the
+// year): the artwork, what it is, and its numbers, over a blurred version
+// of the artwork itself.
+import Cover from "./Cover.astro";
+import { linkTarget } from "../../lib/app-data";
+import { formatHours, formatPlays } from "../../lib/format";
+
+interface Props {
+  kicker: string;
+  name: string;
+  sub?: string | null;
+  imageUrl: string | null;
+  href: string | null;
+  plays: number;
+  minutes: number;
+  round?: boolean;
+}
+const { kicker, name, sub, imageUrl, href, plays, minutes, round = false } = Astro.props;
+---
+<div class="highlight">
+  {imageUrl && <img class="highlight-bg" src={imageUrl} alt="" loading="lazy" decoding="async" />}
+  <Cover src={imageUrl} round={round} size={112} />
+  <div class="highlight-text">
+    <p class="highlight-kicker">{kicker}</p>
+    <p class="highlight-name">
+      {href ? <a class="card-link" href={href} {...linkTarget(href)}>{name}</a> : name}
+    </p>
+    {sub && <p class="highlight-sub">{sub}</p>}
+    <p class="highlight-stat">{formatPlays(plays)} · {formatHours(minutes)}</p>
+  </div>
+</div>

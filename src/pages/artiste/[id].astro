@@ -82,7 +82,7 @@ const monthsWithPlays = artist.monthly.filter((m) => m.minutes > 0).length;
           <span class="section-note">{monthsWithPlays} mois sur 24</span>
         </div>
         <div class="chart-card">
-          <MonthlyBars data={artist.monthly} label={`Temps d’écoute de ${artist.name} par mois, sur 24 mois`} height={150} />
+          <MonthlyBars data={artist.monthly} label={`Temps d’écoute de ${artist.name} par mois, sur 24 mois`} height={150} links={false} />
         </div>
       </section>
 

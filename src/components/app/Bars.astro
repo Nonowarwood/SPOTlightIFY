@@ -1,0 +1,17 @@
+---
+// A few labelled shares as horizontal bars: name, bar, value. Bars are
+// relative to the total, so their lengths add up.
+interface Props {
+  rows: { label: string; share: number; value: string }[];
+}
+const { rows } = Astro.props;
+---
+<ul class="hbars">
+  {rows.map((row) => (
+    <li>
+      <span class="hbars-label">{row.label}</span>
+      <span class="hbars-value">{row.value}</span>
+      <span class="hbars-track" aria-hidden="true"><i style={`width:${Math.max(row.share * 100, 0.5)}%`}></i></span>
+    </li>
+  ))}
+</ul>

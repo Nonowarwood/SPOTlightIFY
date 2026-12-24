@@ -1,0 +1,87 @@
+---
+// One month: its totals and rankings, reached from the bars of the monthly
+// charts, from a year's page and from the search.
+import AppShell from "../../layouts/AppShell.astro";
+import Card from "../../components/app/Card.astro";
+import PlaylistCover from "../../components/app/PlaylistCover.astro";
+import Tracklist from "../../components/app/Tracklist.astro";
+import { albumHref, artistHref, monthHref, monthHue, months, trackRows, yearHref } from "../../lib/app-data";
+import { formatHours, formatMonth, formatNumber } from "../../lib/format";
+import type { MonthRecap } from "../../lib/data-types";
+
+export function getStaticPaths() {
+  return months.map((recap, i) => ({
+    params: { month: recap.month },
+    props: { recap, before: months[i - 1]?.month ?? null, after: months[i + 1]?.month ?? null },
+  }));
+}
+
+const { recap, before, after } = Astro.props as { recap: MonthRecap; before: string | null; after: string | null };
+const name = formatMonth(recap.month, true);
+const title = name.charAt(0).toUpperCase() + name.slice(1);
+const year = recap.month.slice(0, 4);
+const hue = monthHue(recap.month);
+---
+<AppShell title={title} tint={`hsl(${hue} 52% 36%)`}>
+  <div class="entity" data-entity>
+    <div class="sticky-head" data-sticky-head aria-hidden="true">
+      <span class="sticky-title">{title}</span>
+    </div>
+
+    <header class="hero" data-hero>
+      <PlaylistCover title={formatMonth(recap.month)} hue={hue} class="hero-cover" />
+      <div class="hero-text">
+        <span class="hero-kind">Ton mois</span>
+        <h1 class="hero-title">{title}</h1>
+        <p class="hero-meta">
+          <span><b>{formatHours(recap.minutes)}</b> d’écoute</span>
+          <span class="dim">·</span>
+          <span><b>{formatNumber(recap.plays)}</b> écoutes</span>
+        </p>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <nav class="recap-nav" aria-label="Autres mois">
+        {before && <a class="pill-btn" href={monthHref(before)}>← {formatMonth(before)}</a>}
+        <a class="pill-btn" href={yearHref(year)}>Ton année {year}</a>
+        {after && <a class="pill-btn" href={monthHref(after)}>{formatMonth(after)} →</a>}
+      </nav>
+
+      <div class="stat-tiles entity-stats">
+        <div class="stat"><div class="stat-value">{formatNumber(recap.tracks)}</div><div class="stat-label">titres différents</div></div>
+        <div class="stat"><div class="stat-value">{formatNumber(recap.artists)}</div><div class="stat-label">artistes</div></div>
+        {recap.newArtists != null && <div class="stat"><div class="stat-value">{formatNumber(recap.newArtists)}</div><div class="stat-label">découvertes</div><div class="stat-sub">nouveaux artistes</div></div>}
+        <div class="stat"><div class="stat-value">{formatNumber(recap.listeningDays)}</div><div class="stat-label">jour{recap.listeningDays > 1 ? "s" : ""} d’écoute</div></div>
+      </div>
+
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">Tes titres du mois</h2></div>
+        <Tracklist rows={trackRows(recap.topTracks)} label={`Titres les plus écoutés en ${name}`} collapseAfter={10} />
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">Tes artistes du mois</h2></div>
+        <div class="card-grid">
+          {recap.topArtists.map((a, i) => (
+            <Card title={a.name} imageUrl={a.imageUrl} href={artistHref(a.id, a.name)} playUrl={a.spotifyUrl} round rank={i + 1} plays={a.plays} minutes={a.minutes} />
+          ))}
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">Tes albums du mois</h2></div>
+        <div class="card-grid">
+          {recap.topAlbums.map((al, i) => (
+            <Card title={al.name} subtitle={al.artist} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.spotifyUrl} rank={i + 1} plays={al.plays} minutes={al.minutes} />
+          ))}
+        </div>
+      </section>
+    </div>
+  </div>
+</AppShell>
+
+<script>
+  import { initEntityPage } from "../../lib/entity-page";
+  document.addEventListener("astro:page-load", initEntityPage);
+</script>

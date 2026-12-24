@@ -1,0 +1,90 @@
+---
+// "Comment tu écoutes": devices, how tracks end, countries, and the tracks
+// you always or never skip. Only the Spotify export knows this, so the
+// section says up to when.
+import Bars from "./Bars.astro";
+import Tracklist from "./Tracklist.astro";
+import { albumHref, artistHref } from "../../lib/app-data";
+import { formatDate, formatHours, formatNumber, formatPercent } from "../../lib/format";
+import type { HabitsData, HabitTrack } from "../../lib/data-types";
+
+interface Props {
+  habits: HabitsData;
+}
+const { habits } = Astro.props;
+
+const ENDINGS: Record<HabitsData["endings"][number]["key"], string> = {
+  finished: "Écouté jusqu’au bout",
+  next: "Passé au suivant",
+  replaced: "Remplacé par un autre titre",
+  back: "Retour en arrière",
+  stopped: "Écoute arrêtée",
+};
+const totalMinutes = habits.devices.reduce((sum, d) => sum + d.minutes, 0);
+const percent = (share: number) => (share < 0.005 ? "moins de 1 %" : formatPercent(share, 0));
+
+const devices = habits.devices
+  .filter((d) => d.name !== "Autre" || d.minutes / totalMinutes >= 0.01)
+  .map((d) => ({ label: d.name, share: d.minutes / totalMinutes, value: `${formatHours(d.minutes)} · ${percent(d.minutes / totalMinutes)}` }));
+const endings = habits.endings.map((e) => ({ label: ENDINGS[e.key], share: e.count / habits.starts, value: percent(e.count / habits.starts) }));
+const countryName = new Intl.DisplayNames("fr", { type: "region" });
+
+const rows = (tracks: HabitTrack[], figure: (t: HabitTrack) => { plays: number; value: string }) =>
+  tracks.map((t) => ({
+    name: t.name,
+    href: t.spotifyUrl,
+    sub: t.artist,
+    subHref: artistHref(t.artistId, t.artist),
+    imageUrl: t.imageUrl,
+    album: t.album,
+    albumHref: albumHref(t.albumId),
+    durationMs: t.durationMs,
+    ...figure(t),
+  }));
+const skipped = rows(habits.mostSkipped, (t) => ({ plays: t.skips, value: `${formatNumber(t.skips)} / ${formatNumber(t.starts)}` }));
+const loyal = rows(habits.neverSkipped, (t) => ({ plays: t.starts, value: `${formatNumber(t.starts)} fois` }));
+---
+<section class="section" aria-labelledby="habits-title">
+  <div class="section-head">
+    <h2 class="section-title" id="habits-title">Comment tu écoutes</h2>
+    <span class="section-note">D’après ton historique Spotify, jusqu’au {formatDate(habits.until)}</span>
+  </div>
+  <div class="habit-cards">
+    <div class="chart-card">
+      <h3 class="habit-title">Sur quoi</h3>
+      <Bars rows={devices} />
+    </div>
+    <div class="chart-card">
+      <h3 class="habit-title">Comment finissent tes lectures</h3>
+      <Bars rows={endings} />
+    </div>
+    <div class="chart-card">
+      <h3 class="habit-title">Où</h3>
+      <ul class="habit-list">
+        {habits.countries.map((c) => <li><span>{countryName.of(c.code)}</span><b>{formatHours(c.minutes)}</b></li>)}
+      </ul>
+      <p class="habit-note">
+        En lecture aléatoire : <b>{formatPercent(habits.shuffleShare)}</b> de tes lectures.
+      </p>
+    </div>
+  </div>
+</section>
+
+{skipped.length > 0 && (
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title">Ceux que tu passes le plus</h2>
+      <span class="section-note">Passés en moins de 30 s / fois lancés</span>
+    </div>
+    <Tracklist rows={skipped} label="Titres que tu passes le plus" playsLabel="Passés" head={false} collapseAfter={5} />
+  </section>
+)}
+{loyal.length > 0 && (
+  <section class="section">
+    <div class="section-head">
+      <h2 class="section-title">Ceux que tu ne passes jamais</h2>
+      <span class="section-note">Lancés au moins 15 fois, jamais passés en moins de 30 s</span>
+    </div>
+    <Tracklist rows={loyal} label="Titres que tu ne passes jamais" playsLabel="Lancés" head={false} collapseAfter={5} />
+  </section>
+)}

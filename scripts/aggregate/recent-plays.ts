@@ -1,4 +1,5 @@
-import type { AlbumImageCache, RawPlay } from "./lib/types.ts";
+import type { Play } from "./lib/types.ts";
+import type { Catalog } from "./lib/items.ts";
 import { albumUrl, trackId, trackUrl } from "./lib/spotify-links.ts";
 import type { RecentPlaysData } from "../../src/lib/data-types.ts";
 
@@ -10,11 +11,11 @@ const ALBUM_LOOKBACK = 500;
 /** Most-recent-first, track/artist/cover only — see RecentPlaysData's own
  *  comment for why played_at is deliberately excluded. */
 export function buildRecentPlays(
-  plays: RawPlay[],
-  albumImageCache: AlbumImageCache,
+  plays: Play[],
+  catalog: Catalog,
   limit = DEFAULT_LIMIT,
 ): RecentPlaysData {
-  // plays is already sorted ascending by played_at (see parse-raw.ts) — the
+  // plays is already sorted oldest first (see parse-raw.ts) — the
   // tail, reversed, is the most recent plays first.
   const recent = plays.slice(-limit).reverse();
 
@@ -29,7 +30,7 @@ export function buildRecentPlays(
     albums.push({
       name: p.album_name,
       sublabel: p.artist_name,
-      imageUrl: p.album_id ? (albumImageCache[p.album_id]?.imageUrl ?? null) : null,
+      imageUrl: catalog.albumImage(p.album_id),
       spotifyUrl: p.album_id ? albumUrl(p.album_id) : null,
       id: p.album_id,
     });
@@ -41,7 +42,7 @@ export function buildRecentPlays(
     items: recent.map((p) => ({
       name: p.track_name,
       sublabel: p.artist_name,
-      imageUrl: p.album_id ? (albumImageCache[p.album_id]?.imageUrl ?? null) : null,
+      imageUrl: catalog.albumImage(p.album_id),
       spotifyUrl: p.track_uri ? trackUrl(p.track_uri) : null,
       id: p.track_uri ? trackId(p.track_uri) : null,
       albumId: p.album_id,

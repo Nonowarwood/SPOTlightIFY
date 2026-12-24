@@ -9,19 +9,22 @@ import MonthlyBars from "../components/app/MonthlyBars.astro";
 import HourHeat from "../components/app/HourHeat.astro";
 import CalendarHeat from "../components/app/CalendarHeat.astro";
 import Tracklist from "../components/app/Tracklist.astro";
+import Habits from "../components/app/Habits.astro";
 import {
-  albumHref,
   artistHref,
-  artists,
+  habits,
   heatmap,
-  meta,
-  overview,
+  lastDay,
   periods,
   playlistHref,
   playlists,
   profile,
   records,
+  tops,
+  trackRows,
   trends,
+  years,
+  yearHref,
 } from "../lib/app-data";
 import { formatBigDuration, formatDate, formatHours, formatNumber, formatPercent } from "../lib/format";
 
@@ -29,19 +32,8 @@ const all = periods.allTime;
 const name = profile.displayName ?? "Ton profil";
 const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
 const month = playlists.find((p) => p.slug === "top-du-mois");
-const monthRows = (month?.tracks ?? []).slice(0, 10).map((t) => ({
-  name: t.name,
-  href: t.spotifyUrl,
-  sub: t.artist,
-  subHref: artistHref(t.artistId, t.artist),
-  imageUrl: t.imageUrl,
-  album: t.album,
-  albumHref: albumHref(t.albumId),
-  durationMs: t.durationMs,
-  plays: t.plays,
-}));
-const monthArtists = artists.windows.last30d.slice(0, 12);
-const lastDay = (meta.dateRangeEnd ?? new Date().toISOString()).slice(0, 10);
+const monthRows = trackRows((month?.tracks ?? []).slice(0, 10));
+const monthArtists = tops.last30d.artists.slice(0, 12);
 const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a), trends.monthly[0] ?? { month: "", minutes: 0 });
 ---
 <AppShell title="Profil">
@@ -101,15 +93,15 @@ const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a
             {bestMonth.month && <div class="stat-sub">{formatDate(bestMonth.month)}</div>}
           </div>
           <div class="stat">
-            <div class="stat-value">{formatNumber(overview.uniqueTracks)}</div>
+            <div class="stat-value">{formatNumber(all.tracks)}</div>
             <div class="stat-label">titres différents</div>
-            <div class="stat-sub">sur {formatNumber(overview.uniqueAlbums)} albums</div>
+            <div class="stat-sub">sur {formatNumber(all.albums)} albums</div>
           </div>
-          {records.skipRate != null && (
+          {habits && (
             <div class="stat">
-              <div class="stat-value">{formatPercent(records.skipRate, 0)}</div>
+              <div class="stat-value">{formatPercent(habits.skippedShare, 0)}</div>
               <div class="stat-label">de titres passés</div>
-              <div class="stat-sub">sur {formatNumber(records.skipRateSampleSize)} écoutes de ton historique</div>
+              <div class="stat-sub">sur {formatNumber(habits.starts)} lectures, même très courtes</div>
             </div>
           )}
         </div>
@@ -118,10 +110,7 @@ const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a
       {monthArtists.length > 0 && (
         <section class="section">
           <div class="section-head">
-            <div>
-              <h2 class="section-title">Artistes les plus écoutés ce mois-ci</h2>
-              <p class="section-note">Visible seulement par toi</p>
-            </div>
+            <h2 class="section-title">Artistes les plus écoutés ce mois-ci</h2>
           </div>
           <div class="card-grid">
             {monthArtists.map((a, i) => (
@@ -134,10 +123,7 @@ const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a
       {monthRows.length > 0 && month && (
         <section class="section">
           <div class="section-head">
-            <div>
-              <h2 class="section-title">Titres les plus écoutés ce mois-ci</h2>
-              <p class="section-note">Visible seulement par toi</p>
-            </div>
+            <h2 class="section-title">Titres les plus écoutés ce mois-ci</h2>
             <a class="link-more" href={playlistHref(month.slug)}>Tout afficher</a>
           </div>
           <Tracklist rows={monthRows} label="Titres les plus écoutés ce mois-ci" head={false} collapseAfter={4} />
@@ -147,10 +133,13 @@ const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a
       <section class="section">
         <div class="section-head">
           <h2 class="section-title">Ton écoute mois par mois</h2>
-          <span class="section-note">{trends.monthly.length} mois</span>
+          <span class="section-note">Clique un mois pour ouvrir son classement</span>
         </div>
         <div class="chart-card">
           <MonthlyBars data={trends.monthly} label="Ton temps d’écoute par mois, depuis le début" height={180} />
+          <nav class="recap-nav" aria-label="Tes années">
+            {[...years].reverse().map((y) => <a class="pill-btn" href={yearHref(y.year)}>Ton année {y.year}</a>)}
+          </nav>
         </div>
       </section>
 
@@ -163,6 +152,8 @@ const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a
           <HourHeat matrix={heatmap.hourDayMatrix} label="Ton temps d’écoute par jour de la semaine et par heure" />
         </div>
       </section>
+
+      {habits && <Habits habits={habits} />}
 
       <section class="section">
         <div class="section-head">

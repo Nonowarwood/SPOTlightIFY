@@ -8,54 +8,37 @@ import Card from "../components/app/Card.astro";
 import Cover from "../components/app/Cover.astro";
 import PlaylistCover from "../components/app/PlaylistCover.astro";
 import Icon from "../components/app/Icon.astro";
+import HealthNotice from "../components/app/HealthNotice.astro";
 import {
   PLAYLIST_FOR,
   WINDOWS,
   albumHref,
   artistHref,
-  artists,
   findAlbum,
   firstName,
-  heatmap,
+  lastDay,
   meta,
-  overview,
   periods,
   playlistHref,
   playlists,
   recentPlays,
+  tops,
+  yearHref,
+  yearHue,
+  years,
 } from "../lib/app-data";
 import { formatBigDuration, formatDate, formatHours, formatNumber, formatTotal } from "../lib/format";
 
 const DEFAULT_WINDOW = "last30d";
 const bySlug = new Map(playlists.map((p) => [p.slug, p]));
 
-// The longest stretch without any recorded play in the last year, so the
+// The longest stretch of the last year without any recorded play, so the
 // numbers can say when part of the history is missing (it goes away once
 // the Spotify export fills it in).
 const DAY = 86_400_000;
-const lastDay = (meta.dateRangeEnd ?? new Date().toISOString()).slice(0, 10);
-const played = new Set(heatmap.calendar.filter((d) => d.minutes > 0).map((d) => d.date));
-let gap: { from: string; to: string; days: number } | null = null;
-{
-  let run = 0;
-  const end = Date.parse(`${lastDay}T00:00:00Z`);
-  for (let t = end - 365 * DAY; t <= end; t += DAY) {
-    const iso = new Date(t).toISOString().slice(0, 10);
-    if (played.has(iso)) {
-      run = 0;
-      continue;
-    }
-    run++;
-    if (run >= 14 && (!gap || run > gap.days)) {
-      gap = { from: new Date(t - (run - 1) * DAY).toISOString().slice(0, 10), to: iso, days: run };
-    }
-  }
-}
-const gapTouches = (key: string) => {
-  if (!gap || key === "allTime") return !!gap;
-  const span = key === "last30d" ? 30 : 365;
-  return Date.parse(`${gap.to}T00:00:00Z`) >= Date.parse(`${lastDay}T00:00:00Z`) - span * DAY;
-};
+const daysAgo = (day: string) => (Date.parse(lastDay) - Date.parse(day)) / DAY;
+const gap = meta.gaps.filter((g) => daysAgo(g.to) <= 365).sort((a, b) => b.days - a.days)[0];
+const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d" ? 30 : 365);
 ---
 <AppShell title="Accueil">
   <div class="home" data-home data-first-name={firstName ?? ""}>
@@ -69,12 +52,13 @@ const gapTouches = (key: string) => {
         ))}
       </div>
       <h1 class="greeting" data-greeting>Bonjour</h1>
+      <HealthNotice />
 
       {WINDOWS.map((w) => {
-        const win = overview.windows[w.key];
         const stats = periods[w.key];
         const playlist = bySlug.get(PLAYLIST_FOR[w.key])!;
-        const topArtists = artists.windows[w.key].slice(0, 12);
+        const topArtists = tops[w.key].artists.slice(0, 12);
+        const topAlbums = tops[w.key].albums;
         const delta = stats.deltaPct;
         return (
           <div class="home-window" data-window-panel={w.key} hidden={w.key !== DEFAULT_WINDOW}>
@@ -117,12 +101,12 @@ const gapTouches = (key: string) => {
                   </a>
                 )}
               </div>
-              {win.topAlbums.slice(0, 7).map((al) => (
+              {topAlbums.slice(0, 7).map((al) => (
                 <div class="shortcut" data-cover={al.imageUrl ?? ""}>
                   <Cover src={al.imageUrl} size={64} />
                   <span class="shortcut-text">
                     <a class="shortcut-name card-link" href={albumHref(al.id) ?? undefined}>{al.name}</a>
-                    <span class="shortcut-stat">{formatNumber(al.plays ?? 0)} écoutes · {formatHours(al.minutes)}</span>
+                    <span class="shortcut-stat">{formatNumber(al.plays)} écoutes · {formatHours(al.minutes)}</span>
                   </span>
                   {al.spotifyUrl && (
                     <a class="play-fab shortcut-play" href={al.spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${al.name} dans Spotify`}>
@@ -146,8 +130,8 @@ const gapTouches = (key: string) => {
             </Shelf>
 
             <Shelf title={`Tes albums ${w.suffix}`}>
-              {win.topAlbums.map((al, i) => (
-                <Card title={al.name} subtitle={al.sublabel} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.spotifyUrl} rank={i + 1} plays={al.plays} minutes={al.minutes} />
+              {topAlbums.map((al, i) => (
+                <Card title={al.name} subtitle={al.artist} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.spotifyUrl} rank={i + 1} plays={al.plays} minutes={al.minutes} />
               ))}
             </Shelf>
 
@@ -168,6 +152,12 @@ const gapTouches = (key: string) => {
           </div>
         );
       })}
+
+      <Shelf title="Tes années" subtitle="Ta rétrospective, année par année">
+        {[...years].reverse().map((y) => (
+          <Card title={y.year} subtitle={y.topArtists[0] ? `L’année ${y.topArtists[0].name}` : null} playlist={{ title: y.year, hue: yearHue(y.year) }} href={yearHref(y.year)} plays={y.plays} minutes={y.minutes} />
+        ))}
+      </Shelf>
     </div>
   </div>
 </AppShell>

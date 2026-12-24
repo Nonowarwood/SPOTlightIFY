@@ -5,7 +5,7 @@
 // Persisted across navigations, so the progress keeps running.
 import Icon from "./Icon.astro";
 import Cover from "./Cover.astro";
-import { albumHref, artistHref, meta, recentPlays } from "../../lib/app-data";
+import { albumHref, artistHref, linkTarget as external, meta, recentPlays } from "../../lib/app-data";
 
 const last = recentPlays.items[0];
 const lastAt = meta.dateRangeEnd ? Date.parse(meta.dateRangeEnd) : null;
@@ -13,7 +13,6 @@ const lastAt = meta.dateRangeEnd ? Date.parse(meta.dateRangeEnd) : null;
 // them; "Ouvrir dans Spotify" always opens the track itself.
 const titleHref = albumHref(last?.albumId) ?? last?.spotifyUrl ?? null;
 const artistLink = last?.sublabel ? artistHref(null, last.sublabel.split(",")[0]!.trim()) : null;
-const external = (href: string | null) => (href?.startsWith("http") ? { target: "_blank", rel: "noopener" } : {});
 ---
 <footer class="player" transition:persist="player" data-mode="last" data-last-at={lastAt ?? ""}>
   <div class="player-track">
@@ -48,6 +47,10 @@ const external = (href: string | null) => (href?.startsWith("http") ? { target: 
   import { formatAgo, formatTrackTime } from "../../lib/format";
 
   const POLL_MS = 15_000;
+  // Nothing playing, or Spotify unreachable: no need to ask as often.
+  const IDLE_POLL_MS = 30_000;
+  /** Shortest wait between two questions when a song ends. */
+  const MIN_POLL_GAP_MS = 3_000;
   // Dev goes through the relay in astro.config.mjs, which can only answer
   // the trailing-slash form of the path.
   const NOW_PLAYING_URL = import.meta.env.DEV ? "/api/now-playing/" : "/api/now-playing";
@@ -83,6 +86,7 @@ const external = (href: string | null) => (href?.startsWith("http") ? { target: 
 
   let live: { data: NowPlayingData; at: number } | null = null;
   let timer: number | undefined;
+  let askedAt = 0;
 
   function setCover(url: string | null | undefined) {
     cover.innerHTML = url ? `<img src="${url}" alt="" crossorigin="anonymous">` : fallback.cover;
@@ -101,8 +105,7 @@ const external = (href: string | null) => (href?.startsWith("http") ? { target: 
   }
 
   async function setLiveLinks(data: NowPlayingData) {
-    // The live function only sends trackUrl once this version is deployed;
-    // until then, a Spotify search finds the track.
+    // Local files have no Spotify link: a search is the closest thing.
     const trackUrl = data.trackUrl ?? `https://open.spotify.com/search/${encodeURIComponent(`${data.track} ${data.artist ?? ""}`)}`;
     setHref(open, trackUrl);
     setHref(title, trackUrl);
@@ -131,23 +134,29 @@ const external = (href: string | null) => (href?.startsWith("http") ? { target: 
     updateAgo();
   }
 
+  function progressOf({ data, at }: NonNullable<typeof live>): number {
+    return Math.min(data.durationMs ?? 0, (data.progressMs ?? 0) + (data.isPlaying ? Date.now() - at : 0));
+  }
+
   function tick() {
     if (!live) return;
-    const { data, at } = live;
+    const { data } = live;
     const duration = data.durationMs ?? 0;
-    const progress = Math.min(duration, (data.progressMs ?? 0) + (data.isPlaying ? Date.now() - at : 0));
+    const progress = progressOf(live);
     cur.textContent = formatTrackTime(progress);
     dur.textContent = formatTrackTime(duration);
     fill.style.width = duration ? `${(progress / duration) * 100}%` : "0";
     // Track over: ask again now rather than sit on a full bar.
-    if (data.isPlaying && duration && progress >= duration) poll();
+    if (data.isPlaying && duration && progress >= duration && Date.now() - askedAt > MIN_POLL_GAP_MS) poll();
   }
 
   async function poll() {
     window.clearTimeout(timer);
+    askedAt = Date.now();
     try {
       const res = await fetch(NOW_PLAYING_URL, { cache: "no-store" });
       const data = (await res.json()) as NowPlayingData;
+      if (data.unavailable) throw new Error("Spotify unavailable");
       if (data.track) {
         const changed = live?.data.track !== data.track || live?.data.artist !== data.artist;
         live = { data, at: Date.now() };
@@ -165,11 +174,12 @@ const external = (href: string | null) => (href?.startsWith("http") ? { target: 
         showFallback();
       }
     } catch {
-      // Offline or the function is unavailable (e.g. plain `astro dev`
-      // without the proxy): keep whatever is on screen.
+      // Offline, Spotify down, or no function (plain `astro dev` without the
+      // proxy): keep the current song on screen until it must have ended.
+      if (live && progressOf(live) >= (live.data.durationMs ?? 0)) live = null;
       if (!live) showFallback();
     }
-    if (document.visibilityState === "visible") timer = window.setTimeout(poll, POLL_MS);
+    if (document.visibilityState === "visible") timer = window.setTimeout(poll, live ? POLL_MS : IDLE_POLL_MS);
   }
 
   updateAgo();

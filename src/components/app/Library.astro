@@ -1,16 +1,14 @@
 ---
-// Left panel: the generated playlists, then the artists and albums you play
+// Left panel: the generated playlists and yearly recaps, then the artists and albums you play
 // most, with Spotify's filter chips on top. Persisted across navigations.
 import Cover from "./Cover.astro";
 import PlaylistCover from "./PlaylistCover.astro";
 import Icon from "./Icon.astro";
-import { albumHref, artistHref, artists, findAlbum, overview, playlists, playlistHref } from "../../lib/app-data";
-import { formatPlays } from "../../lib/format";
+import { albumHref, artistHref, linkTarget, playlists, playlistHref, tops, yearHref, yearHue, years } from "../../lib/app-data";
+import { formatHours, formatPlays } from "../../lib/format";
 
-const ext = (href: string | null) => (href?.startsWith("http") ? { target: "_blank", rel: "noopener" } : {});
-
-const topArtists = artists.windows.allTime.slice(0, 30);
-const topAlbums = overview.windows.allTime.topAlbums;
+const topArtists = tops.allTime.artists.slice(0, 30);
+const topAlbums = tops.allTime.albums;
 ---
 <aside class="library" aria-label="Bibliothèque" transition:persist="library">
   <header class="library-head">
@@ -33,11 +31,22 @@ const topAlbums = overview.windows.allTime.topAlbums;
         </a>
       </li>
     ))}
+    {[...years].reverse().map((y) => (
+      <li data-kind="playlist">
+        <a class="lib-item" href={yearHref(y.year)}>
+          <PlaylistCover title={y.year} hue={yearHue(y.year)} size={48} />
+          <span class="lib-text">
+            <span class="lib-name">Ton année {y.year}</span>
+            <span class="lib-sub">Rétrospective · {formatHours(y.minutes)}</span>
+          </span>
+        </a>
+      </li>
+    ))}
     {topArtists.map((a) => {
       const href = artistHref(a.id, a.name) ?? a.spotifyUrl;
       return (
       <li data-kind="artist">
-        <a class="lib-item" href={href ?? undefined} {...ext(href)}>
+        <a class="lib-item" href={href ?? undefined} {...linkTarget(href)}>
           <Cover src={a.imageUrl} round size={48} />
           <span class="lib-text">
             <span class="lib-name">{a.name}</span>
@@ -49,14 +58,13 @@ const topAlbums = overview.windows.allTime.topAlbums;
     })}
     {topAlbums.map((al) => {
       const href = albumHref(al.id) ?? al.spotifyUrl ?? null;
-      const page = findAlbum(al.id);
       return (
       <li data-kind="album">
-        <a class="lib-item" href={href ?? undefined} {...ext(href)}>
+        <a class="lib-item" href={href ?? undefined} {...linkTarget(href)}>
           <Cover src={al.imageUrl} size={48} />
           <span class="lib-text">
             <span class="lib-name">{al.name}</span>
-            <span class="lib-sub">Album · {al.sublabel}{page ? ` · ${formatPlays(page.plays)}` : ""}</span>
+            <span class="lib-sub">Album · {al.artist} · {formatPlays(al.plays)}</span>
           </span>
         </a>
       </li>

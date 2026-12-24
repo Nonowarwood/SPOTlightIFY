@@ -1,11 +1,5 @@
-import type { ArtistGenreCache, RawPlay } from "./lib/types.ts";
+import type { ArtistGenreCache, Play } from "./lib/types.ts";
 import { effectiveMsPlayed } from "./lib/types.ts";
-import type { GenresData } from "../../src/lib/data-types.ts";
-
-// Capped at 8 to match CATEGORICAL_COLORS' length (src/lib/theme.ts) — more
-// slices than colors means the donut chart repeats colors, which reads as
-// two genres being the same category.
-const TOP_N = 8;
 
 /**
  * Last.fm tags are crowd-sourced, so the cache carries a few that aren't
@@ -37,6 +31,9 @@ const GENRE_ALIASES: Record<string, string> = {
   "electronic dance music": "edm",
 };
 
+/** Tags that say where the artist is from, not what the music sounds like. */
+const NOT_A_GENRE = new Set(["french", "american", "british", "canadian", "japanese", "seen live"]);
+
 function canonical(tag: string): string {
   const lower = tag.trim().toLowerCase();
   return GENRE_ALIASES[lower] ?? lower;
@@ -44,9 +41,9 @@ function canonical(tag: string): string {
 
 /**
  * Tags kept for ranking: canonicalised, then filtered to those backed by
- * enough distinct artists. Computed once over the whole library so that the
- * per-year breakdowns use the same vocabulary as the all-time list — a tag
- * that's noise overall is noise in 2024 too.
+ * enough distinct artists. Computed once over the whole library so that every
+ * year uses the same vocabulary — a tag that's noise overall is noise in 2024
+ * too.
  */
 function buildVocabulary(genreCache: ArtistGenreCache): Set<string> {
   const artistsPerGenre = new Map<string, Set<string>>();
@@ -59,7 +56,7 @@ function buildVocabulary(genreCache: ArtistGenreCache): Set<string> {
   }
   const keep = new Set<string>();
   for (const [name, artists] of artistsPerGenre) {
-    if (artists.size >= MIN_ARTISTS_PER_GENRE) keep.add(name);
+    if (artists.size >= MIN_ARTISTS_PER_GENRE && !NOT_A_GENRE.has(name)) keep.add(name);
   }
   return keep;
 }
@@ -79,60 +76,30 @@ function genresFor(
   return [...out];
 }
 
-/** When an artist has multiple genres, split their listening minutes evenly
- *  across those genres so per-genre totals still sum to the real total. */
-function accumulate(
-  plays: RawPlay[],
-  genreCache: ArtistGenreCache,
-  vocabulary: Set<string>,
-): Map<string, number> {
-  const totals = new Map<string, number>();
-  for (const p of plays) {
-    if (!p.artist_id) continue;
-    const genres = genresFor(p.artist_id, genreCache, vocabulary);
-    if (genres.length === 0) continue;
-    const share = effectiveMsPlayed(p) / 60000 / genres.length;
-    for (const genre of genres) {
-      totals.set(genre, (totals.get(genre) ?? 0) + share);
-    }
-  }
-  return totals;
-}
+/** Below this share of the listening time, the genres known so far say too
+ *  little: the Last.fm cache takes days to catch up after a big import. */
+const MIN_COVERAGE = 0.5;
 
-function toRanked(totals: Map<string, number>): { name: string; minutes: number }[] {
-  return [...totals.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, TOP_N)
-    .map(([name, minutes]) => ({ name, minutes: Math.round(minutes) }));
-}
-
-export function buildGenres(plays: RawPlay[], genreCache: ArtistGenreCache): GenresData {
+/** Returns a function giving the main genres of any set of plays, by
+ *  listening time. An artist's minutes are split evenly across its genres. */
+export function buildGenreRanker(genreCache: ArtistGenreCache): (plays: Play[], size: number) => string[] {
   const vocabulary = buildVocabulary(genreCache);
-  const topGenres = toRanked(accumulate(plays, genreCache, vocabulary));
-
-  // How much listening the ranking actually speaks for. The Last.fm cache
-  // fills in over days, so this is well under 1 right after a big import —
-  // and a top-genre list built on a fraction of the library shouldn't present
-  // itself as the whole picture.
-  let coveredMs = 0;
-  let totalMs = 0;
-  for (const p of plays) {
-    const ms = effectiveMsPlayed(p);
-    totalMs += ms;
-    if (p.artist_id && genresFor(p.artist_id, genreCache, vocabulary).length > 0) coveredMs += ms;
-  }
-
-  const byYearPlays = new Map<string, RawPlay[]>();
-  for (const p of plays) {
-    const year = p.played_at.slice(0, 4);
-    if (!byYearPlays.has(year)) byYearPlays.set(year, []);
-    byYearPlays.get(year)!.push(p);
-  }
-
-  const byYear: Record<string, { name: string; minutes: number }[]> = {};
-  for (const [year, yearPlays] of byYearPlays) {
-    byYear[year] = toRanked(accumulate(yearPlays, genreCache, vocabulary));
-  }
-
-  return { topGenres, byYear, coverage: totalMs === 0 ? 0 : coveredMs / totalMs };
+  return (plays, size) => {
+    const totals = new Map<string, number>();
+    let coveredMs = 0;
+    let totalMs = 0;
+    for (const p of plays) {
+      const ms = effectiveMsPlayed(p);
+      totalMs += ms;
+      const genres = p.artist_id ? genresFor(p.artist_id, genreCache, vocabulary) : [];
+      if (genres.length === 0) continue;
+      coveredMs += ms;
+      for (const genre of genres) totals.set(genre, (totals.get(genre) ?? 0) + ms / genres.length);
+    }
+    if (coveredMs < totalMs * MIN_COVERAGE) return [];
+    return [...totals]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, size)
+      .map(([name]) => name);
+  };
 }

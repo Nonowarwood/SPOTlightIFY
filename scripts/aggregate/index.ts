@@ -10,99 +10,110 @@
  *
  * Usage: tsx scripts/aggregate/index.ts --input <data-source dir> --output <public/data dir>
  */
-import { mkdir, writeFile, stat } from "node:fs/promises";
-import { parseRawData } from "./parse-raw.ts";
-import { buildOverview } from "./overview.ts";
-import { buildArtists } from "./artists.ts";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { parseRawData, type RawHealth } from "./parse-raw.ts";
+import { buildCatalog } from "./lib/items.ts";
+import { buildTops } from "./tops.ts";
 import { buildTrends } from "./trends.ts";
-import { buildHeatmap } from "./heatmap.ts";
-import { buildGenres } from "./genres.ts";
-import { buildSound } from "./sound.ts";
+import { buildHeatmap, findGaps } from "./heatmap.ts";
+import { buildGenreRanker } from "./genres.ts";
 import { buildRecords } from "./records.ts";
 import { buildRecentPlays } from "./recent-plays.ts";
-import { buildCatalogDetails } from "./catalog-details.ts";
 import { buildPlaylists } from "./playlists.ts";
 import { buildPeriods } from "./periods.ts";
+import { buildRecaps } from "./recaps.ts";
+import { buildHabits } from "./habits.ts";
+import { buildSearchCatalog } from "./catalog.ts";
 import { buildEntityPages } from "./entity-pages.ts";
 import type { MetaData, ProfileData } from "../../src/lib/data-types.ts";
 
-const MAX_FILE_BYTES = 3 * 1024 * 1024; // 3MB — a legitimate aggregate file should never get near this
+// The raw history is about 20 MB; the largest aggregate (a page for every
+// artist played a few times) is under 4.
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 function getArg(name: string, fallback: string): string {
   const idx = process.argv.indexOf(`--${name}`);
   return idx !== -1 && process.argv[idx + 1] ? process.argv[idx + 1]! : fallback;
 }
 
-async function writeJson(path: string, data: unknown): Promise<void> {
-  await writeFile(path, JSON.stringify(data, null, 2) + "\n", "utf8");
-  const { size } = await stat(path);
-  if (size > MAX_FILE_BYTES) {
-    throw new Error(
-      `Privacy tripwire: ${path} is ${size} bytes, over the ${MAX_FILE_BYTES}-byte aggregate ` +
-        `sanity limit. This usually means an aggregator accidentally emitted raw per-event data. ` +
-        `Refusing to build.`,
-    );
-  }
+/** The nightly check runs every day: a much older one means it has stopped,
+ *  and then its last "all good" proves nothing. */
+const HEALTH_MAX_AGE_MS = 3 * 86_400_000;
+
+function healthAlerts(health: RawHealth | null): string[] {
+  if (!health) return [];
+  const isStale = Date.now() - Date.parse(health.checkedAt) > HEALTH_MAX_AGE_MS;
+  return isStale ? ["La vérification de chaque nuit ne tourne plus : une panne passerait inaperçue."] : health.problems;
 }
 
 async function main() {
   const dataRoot = getArg("input", "data-source");
   const outDir = getArg("output", "public/data");
 
-  await mkdir(outDir, { recursive: true });
+  const { profile, health, plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache } = await parseRawData(dataRoot);
+  console.log(`Loaded ${plays.length} plays.`);
 
-  const { profile, plays, genreCache, artistImageCache, albumImageCache, albumDetailsCache } = await parseRawData(dataRoot);
-  console.log(`Loaded ${plays.length} deduplicated plays.`);
+  const catalog = buildCatalog(plays, { artistImageCache, albumImageCache });
+  const gaps = findGaps(plays);
+  const tops = buildTops(plays, catalog);
+  const playlists = buildPlaylists(plays, catalog);
+  const recentPlays = buildRecentPlays(plays, catalog);
+  const recaps = buildRecaps(plays, catalog, buildGenreRanker(genreCache), gaps);
+  const pages = buildEntityPages(plays, catalog, { albumDetailsCache, genreCache }, { tops, playlists, recentPlays, recaps });
 
-  const overview = buildOverview(plays, { artistImageCache, albumImageCache });
-  const artists = buildArtists(plays, artistImageCache);
-  const trends = buildTrends(plays);
-  const heatmap = buildHeatmap(plays);
-  const genres = buildGenres(plays, genreCache);
-  const sound = await buildSound(dataRoot, plays);
-  const records = buildRecords(plays, albumImageCache);
-  const recentPlays = buildRecentPlays(plays, albumImageCache);
-  const playlists = buildPlaylists(plays, albumImageCache);
-  const periods = buildPeriods(plays);
-  const entityPages = buildEntityPages(
-    plays,
-    { artistImageCache, albumImageCache, albumDetailsCache, genreCache },
-    { overview, artists, playlists, recentPlays },
-  );
-  const catalogDetails = buildCatalogDetails(overview, artists, records, recentPlays, albumDetailsCache, genreCache);
-
-  await writeJson(`${outDir}/overview.json`, overview);
-  await writeJson(`${outDir}/artists.json`, artists);
-  await writeJson(`${outDir}/trends.json`, trends);
-  await writeJson(`${outDir}/heatmap.json`, heatmap);
-  await writeJson(`${outDir}/genres.json`, genres);
-  // Always written, even when unavailable: it carries the coverage figures the
-  // Sound page uses to explain *why* the mood analysis is missing.
-  await writeJson(`${outDir}/sound.json`, sound);
-
-  await writeJson(`${outDir}/records.json`, records);
-  await writeJson(`${outDir}/recent-plays.json`, recentPlays);
-  await writeJson(`${outDir}/catalog-details.json`, catalogDetails);
-  await writeJson(`${outDir}/playlists.json`, playlists);
-  await writeJson(`${outDir}/periods.json`, periods);
   // Public Spotify profile fields only (they're visible on Spotify anyway).
-  const profileData: ProfileData = profile
-    ? { displayName: profile.displayName, imageUrl: profile.imageUrl, followers: profile.followers, url: profile.url }
-    : { displayName: null, imageUrl: null, followers: null, url: null };
-  await writeJson(`${outDir}/profile.json`, profileData);
-  await writeJson(`${outDir}/artist-pages.json`, entityPages.artists);
-  await writeJson(`${outDir}/album-pages.json`, entityPages.albums);
-
+  const profileData: ProfileData = {
+    displayName: profile?.displayName ?? null,
+    imageUrl: profile?.imageUrl ?? null,
+    followers: profile?.followers ?? null,
+    url: profile?.url ?? null,
+  };
   const meta: MetaData = {
     generatedAt: new Date().toISOString(),
     recordCount: plays.length,
     dateRangeStart: plays[0]?.played_at ?? null,
     dateRangeEnd: plays[plays.length - 1]?.played_at ?? null,
-    soundAvailable: sound.available,
+    gaps,
+    alerts: healthAlerts(health),
+    checkedAt: health?.checkedAt ?? null,
   };
-  await writeJson(`${outDir}/meta.json`, meta);
 
-  console.log(`Wrote aggregates to ${outDir}/ (sound ${sound.available ? "available" : "unavailable"}).`);
+  const files: Record<string, unknown> = {
+    "tops.json": tops,
+    "trends.json": buildTrends(plays),
+    "heatmap.json": buildHeatmap(plays),
+    "records.json": buildRecords(plays),
+    "recent-plays.json": recentPlays,
+    "playlists.json": playlists,
+    "periods.json": buildPeriods(plays, catalog.albumKey),
+    "recaps.json": recaps,
+    "habits.json": buildHabits(plays, catalog),
+    "catalog.json": buildSearchCatalog(plays, catalog),
+    "profile.json": profileData,
+    "artist-pages.json": pages.artists,
+    "album-pages.json": pages.albums,
+    "meta.json": meta,
+  };
+
+  await mkdir(outDir, { recursive: true });
+  // Everything in this folder gets published: drop what older versions of
+  // this script left behind.
+  for (const name of await readdir(outDir)) {
+    if (name.endsWith(".json") && !(name in files)) await rm(`${outDir}/${name}`);
+  }
+  for (const [name, data] of Object.entries(files)) {
+    const json = JSON.stringify(data);
+    const bytes = Buffer.byteLength(json);
+    if (bytes > MAX_FILE_BYTES) {
+      throw new Error(
+        `Privacy tripwire: ${name} is ${bytes} bytes, over the ${MAX_FILE_BYTES}-byte aggregate ` +
+          `sanity limit. This usually means an aggregator accidentally emitted raw per-event data. ` +
+          `Refusing to build.`,
+      );
+    }
+    await writeFile(`${outDir}/${name}`, json + "\n", "utf8");
+  }
+  console.log(`Wrote ${Object.keys(files).length} files to ${outDir}/.`);
 }
 
 main().catch((err) => {

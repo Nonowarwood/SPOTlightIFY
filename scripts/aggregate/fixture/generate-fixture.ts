@@ -10,7 +10,6 @@ import type {
   ArtistGenreCache,
   ArtistImageCache,
   RawPlay,
-  TopSnapshotRaw,
 } from "../lib/types.ts";
 
 const OUT_DIR = ".fixture-data";
@@ -157,7 +156,6 @@ async function main() {
   await mkdir(`${OUT_DIR}/raw/historical`, { recursive: true });
   await mkdir(`${OUT_DIR}/raw/recently-played`, { recursive: true });
   await mkdir(`${OUT_DIR}/raw/cache`, { recursive: true });
-  await mkdir(`${OUT_DIR}/raw/top-snapshots`, { recursive: true });
 
   for (const [year, records] of byYear) {
     await writeFile(
@@ -177,34 +175,6 @@ async function main() {
   await writeFile(`${OUT_DIR}/raw/cache/artist_genres.json`, JSON.stringify(genreCache, null, 2), "utf8");
   await writeFile(`${OUT_DIR}/raw/cache/artist_images.json`, JSON.stringify(artistImageCache, null, 2), "utf8");
   await writeFile(`${OUT_DIR}/raw/cache/album_images.json`, JSON.stringify(albumImageCache, null, 2), "utf8");
-
-  // Synthetic top-items snapshot (mirrors spotlightify-data's fetch-top-items.ts
-  // output) — reuses the same artist/track pool, ranked by a random score.
-  const rankedArtists = [...ARTISTS]
-    .sort(() => Math.random() - 0.5)
-    .map((a) => ({ id: a.id, name: a.name, imageUrl: placeholderImage(a.id) }));
-  const rankedTracks = [...tracks]
-    .sort(() => Math.random() - 0.5)
-    .slice(0, 30)
-    .map((t) => ({
-      id: `${t.artist.id}-${t.name.replace(/\s/g, "")}`,
-      name: t.name,
-      imageUrl: placeholderImage(t.albumId),
-      artistNames: [t.artist.name],
-      albumName: t.album,
-      albumImageUrl: placeholderImage(t.albumId),
-    }));
-  const topSnapshot: TopSnapshotRaw = {
-    fetchedAt: new Date().toISOString(),
-    short_term: { artists: rankedArtists.slice(0, 10), tracks: rankedTracks.slice(0, 10) },
-    medium_term: { artists: rankedArtists, tracks: rankedTracks },
-    long_term: { artists: rankedArtists, tracks: rankedTracks },
-  };
-  await writeFile(
-    `${OUT_DIR}/raw/top-snapshots/${now.toISOString().slice(0, 10)}.json`,
-    JSON.stringify(topSnapshot, null, 2),
-    "utf8",
-  );
 
   console.log(
     `Fixture written to ${OUT_DIR}/: ${historical.length} historical + ${recentlyPlayed.length} recently-played plays.`,

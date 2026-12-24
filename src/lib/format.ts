@@ -72,6 +72,9 @@ export function formatDate(iso: string): string {
   return `${d === 1 ? "1er" : d} ${MONTHS_FR_LONG[m - 1]} ${y}`;
 }
 
+/** "2025-07-13" → "13 juillet" */
+export const formatDay = (iso: string): string => formatDate(iso).replace(/ \d{4}$/, "");
+
 /** 0.0328 → "3,3 %" */
 export function formatPercent(fraction: number, digits = 1): string {
   return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: digits }).format(fraction * 100)} %`;

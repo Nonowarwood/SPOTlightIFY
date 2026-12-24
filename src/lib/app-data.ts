@@ -2,8 +2,7 @@
 // pages. They're read once while Astro renders, so the pages ship as plain
 // HTML; only the player bar fetches anything live.
 
-import overviewJson from "../../public/data/overview.json";
-import artistsJson from "../../public/data/artists.json";
+import topsJson from "../../public/data/tops.json";
 import recentJson from "../../public/data/recent-plays.json";
 import playlistsJson from "../../public/data/playlists.json";
 import metaJson from "../../public/data/meta.json";
@@ -14,23 +13,27 @@ import profileJson from "../../public/data/profile.json";
 import heatmapJson from "../../public/data/heatmap.json";
 import trendsJson from "../../public/data/trends.json";
 import recordsJson from "../../public/data/records.json";
+import recapsJson from "../../public/data/recaps.json";
+import habitsJson from "../../public/data/habits.json";
 import type {
   AlbumPagesData,
   ArtistPagesData,
-  ArtistsData,
+  HabitsData,
   HeatmapData,
   MetaData,
-  OverviewData,
   PeriodsData,
   PlaylistsData,
+  PlaylistTrack,
   ProfileData,
+  RecapsData,
   RecentPlaysData,
   RecordsData,
+  TopsData,
   TrendsData,
+  WindowKey,
 } from "./data-types";
 
-export const overview = overviewJson as unknown as OverviewData;
-export const artists = artistsJson as unknown as ArtistsData;
+export const tops = (topsJson as unknown as TopsData).windows;
 export const recentPlays = recentJson as unknown as RecentPlaysData;
 export const playlists = (playlistsJson as unknown as PlaylistsData).playlists;
 export const meta = metaJson as unknown as MetaData;
@@ -41,6 +44,19 @@ export const profile = profileJson as unknown as ProfileData;
 export const heatmap = heatmapJson as unknown as HeatmapData;
 export const trends = trendsJson as unknown as TrendsData;
 export const records = recordsJson as unknown as RecordsData;
+export const habits = habitsJson as unknown as HabitsData | null;
+export const { years, months } = recapsJson as unknown as RecapsData;
+
+/** Last day with a play, Paris time. */
+export const lastDay = heatmap.calendar.at(-1)?.date ?? meta.generatedAt.slice(0, 10);
+
+export const yearHref = (year: string): string => `/annee/${year}/`;
+/** Hue of a year's generated cover: far apart from one year to the next. */
+export const yearHue = (year: string): number => (Number(year) * 100 + 10) % 360;
+export const monthHue = (month: string): number => (Number(month.slice(5)) * 30 + 180) % 360;
+const monthsWithPage = new Set(months.map((m) => m.month));
+/** The page of a month, or null when nothing was played. */
+export const monthHref = (month: string): string | null => (monthsWithPage.has(month) ? `/mois/${month}/` : null);
 
 export const playlistHref = (slug: string): string => `/playlist/${slug}/`;
 
@@ -73,8 +89,7 @@ export const WINDOWS = [
   { key: "last30d", label: "Ce mois-ci", suffix: "du mois", lead: "d’écoute ces 30 derniers jours", before: "les 30 jours d’avant" },
   { key: "last365d", label: "Cette année", suffix: "de l’année", lead: "d’écoute ces 12 derniers mois", before: "les 12 mois d’avant" },
   { key: "allTime", label: "Depuis le début", suffix: "de tous les temps", lead: "d’écoute depuis le début", before: "" },
-] as const;
-export type WindowKey = (typeof WINDOWS)[number]["key"];
+] as const satisfies readonly { key: WindowKey; [text: string]: string }[];
 
 /** The generated playlist that matches each window. */
 export const PLAYLIST_FOR: Record<WindowKey, string> = {
@@ -82,3 +97,22 @@ export const PLAYLIST_FOR: Record<WindowKey, string> = {
   last365d: "top-de-l-annee",
   allTime: "top-de-tout-temps",
 };
+
+/** Links to Spotify open in a new tab, our own pages don't. */
+export const linkTarget = (href?: string | null) =>
+  href?.startsWith("http") ? { target: "_blank", rel: "noopener" } : {};
+
+/** Rows of the Tracklist component from a ranking of tracks. */
+export const trackRows = (tracks: PlaylistTrack[]) =>
+  tracks.map((t) => ({
+    name: t.name,
+    href: t.spotifyUrl,
+    sub: t.artist,
+    subHref: artistHref(t.artistId, t.artist),
+    imageUrl: t.imageUrl,
+    album: t.album,
+    albumHref: albumHref(t.albumId),
+    durationMs: t.durationMs,
+    plays: t.plays,
+    move: t.move,
+  }));

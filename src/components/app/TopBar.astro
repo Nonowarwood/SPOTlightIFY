@@ -58,7 +58,8 @@ const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
 </header>
 
 <script>
-  import type { SearchEntry } from "../../lib/data-types";
+  import type { SearchIndex } from "../../lib/data-types";
+  import { buildEngine, type SearchEngine, type SearchHit, type SearchKind } from "../../lib/search";
 
   document.querySelector('[data-history="back"]')?.addEventListener("click", () => history.back());
   document.querySelector('[data-history="forward"]')?.addEventListener("click", () => history.forward());
@@ -66,64 +67,95 @@ const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
   const input = document.querySelector<HTMLInputElement>(".search-input")!;
   const clear = document.querySelector<HTMLButtonElement>(".search-clear")!;
   const panel = document.querySelector<HTMLElement>(".search-results")!;
-  let index: Promise<SearchEntry[]> | null = null;
+  const LABELS: Record<SearchKind, string> = { artist: "Artistes", track: "Titres", album: "Albums", list: "Playlists et rétrospectives" };
+  const ORDER: SearchKind[] = ["artist", "track", "album", "list"];
+  /** Rows shown per group, then after "Voir tout". */
+  const FEW = 4;
+  const MANY = 200;
+  let expanded: SearchKind | null = null;
+  let engine: Promise<SearchEngine> | null = null;
 
-  const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-  const LABELS: Record<SearchEntry["kind"], string> = { playlist: "Playlists", artist: "Artistes", album: "Albums", track: "Titres" };
   const escape = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
   function load() {
-    index ??= fetch("/search-index.json").then((r) => r.json() as Promise<SearchEntry[]>);
-    return index;
+    engine ??= fetch("/search-index.json")
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<SearchIndex>;
+      })
+      .then(buildEngine);
+    // A failed download must not stick: the next keystroke tries again.
+    engine.catch(() => (engine = null));
+    return engine;
   }
 
-  function art(e: SearchEntry): string {
-    if (e.kind === "playlist") return `<span class="cover playlist-cover" style="--cover-size:40px;--hue:${e.hue}"></span>`;
-    const round = e.kind === "artist" ? " round" : "";
-    return e.image
-      ? `<span class="cover${round}" style="--cover-size:40px"><img src="${escape(e.image)}" alt="" loading="lazy"></span>`
+  function art(hit: SearchHit): string {
+    if (hit.kind === "list") return `<span class="cover playlist-cover" style="--cover-size:40px;--hue:${hit.hue}"></span>`;
+    const round = hit.kind === "artist" ? " round" : "";
+    return hit.image
+      ? `<span class="cover${round}" style="--cover-size:40px"><img src="${escape(hit.image)}" alt="" loading="lazy"></span>`
       : `<span class="cover${round}" style="--cover-size:40px"><span class="cover-empty"></span></span>`;
   }
 
+  function row(hit: SearchHit): string {
+    const target = hit.href?.startsWith("http") ? ' target="_blank" rel="noopener"' : "";
+    const href = hit.href ? ` href="${escape(hit.href)}"` : "";
+    return `<a class="search-hit" role="option"${href}${target}>${art(hit)}<span class="lib-text"><span class="lib-name">${escape(hit.name)}</span><span class="lib-sub">${escape(hit.sub)}</span></span></a>`;
+  }
+
   async function render() {
-    const q = fold(input.value.trim());
-    clear.hidden = q === "";
-    if (!q) {
+    const query = input.value.trim();
+    clear.hidden = query === "";
+    if (!query) {
       panel.hidden = true;
       return;
     }
-    const entries = await load();
-    const groups = new Map<SearchEntry["kind"], SearchEntry[]>();
-    for (const e of entries) {
-      if (!fold(`${e.name} ${e.sub}`).includes(q)) continue;
-      const list = groups.get(e.kind) ?? [];
-      if (list.length < 4) list.push(e);
-      groups.set(e.kind, list);
+    let ready: SearchEngine;
+    try {
+      ready = await load();
+    } catch {
+      panel.innerHTML = `<p class="search-empty">La recherche n’a pas pu se charger. Vérifie ta connexion et réessaie.</p>`;
+      panel.hidden = false;
+      return;
     }
-    if (groups.size === 0) {
-      panel.innerHTML = `<p class="search-empty">Rien trouvé pour « ${escape(input.value.trim())} » dans tes écoutes.</p>`;
-    } else {
-      panel.innerHTML = [...groups]
-        .map(
-          ([kind, list]) =>
-            `<p class="search-group">${LABELS[kind]}</p>` +
-            list
-              .map((e) => {
-                const external = e.href?.startsWith("http");
-                return `<a class="search-hit" role="option" href="${escape(e.href ?? "#")}"${external ? ' target="_blank" rel="noopener"' : ""}>${art(e)}<span class="lib-text"><span class="lib-name">${escape(e.name)}</span><span class="lib-sub">${escape(e.sub)}</span></span></a>`;
-              })
-              .join(""),
-        )
-        .join("");
-    }
+    // Typed on while the index was loading: a later call has taken over.
+    if (query !== input.value.trim()) return;
+
+    const found = ready.search(query);
+    const groups = ORDER.filter((kind) => found.has(kind) && (!expanded || expanded === kind));
+    panel.innerHTML =
+      groups
+        .map((kind) => {
+          const all = found.get(kind)!;
+          const shown = all.slice(0, expanded ? MANY : FEW);
+          const more = expanded
+            ? `<button class="search-more" type="button" data-expand="">Retour</button>`
+            : all.length > FEW
+              ? `<button class="search-more" type="button" data-expand="${kind}">Voir tout (${all.length.toLocaleString("fr-FR")})</button>`
+              : "";
+          const left = expanded ? all.length - shown.length : 0;
+          const rest = left > 0 ? `<p class="search-empty">Et ${left.toLocaleString("fr-FR")} de plus : précise ta recherche.</p>` : "";
+          return `<p class="search-group">${LABELS[kind]}${more}</p>${shown.map((i) => row(ready.describe(kind, i))).join("")}${rest}`;
+        })
+        .join("") || `<p class="search-empty">Rien trouvé pour « ${escape(query)} » dans tes écoutes.</p>`;
     panel.hidden = false;
   }
 
-  input.addEventListener("focus", () => {
-    load();
-    if (input.value) render();
+  panel.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLElement>("[data-expand]");
+    if (!button) return;
+    expanded = (button.dataset.expand || null) as SearchKind | null;
+    panel.scrollTop = 0;
+    void render();
   });
-  input.addEventListener("input", render);
+  input.addEventListener("focus", () => {
+    load().catch(() => {});
+    if (input.value) void render();
+  });
+  input.addEventListener("input", () => {
+    expanded = null;
+    void render();
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       input.value = "";

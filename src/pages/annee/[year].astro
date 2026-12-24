@@ -1,0 +1,130 @@
+---
+// Your year in review, permanently: the track, artist, album and discovery
+// of the year, its records, one song per month, then the full rankings.
+import AppShell from "../../layouts/AppShell.astro";
+import Card from "../../components/app/Card.astro";
+import Highlight from "../../components/app/Highlight.astro";
+import MonthlyBars from "../../components/app/MonthlyBars.astro";
+import PlaylistCover from "../../components/app/PlaylistCover.astro";
+import Tracklist from "../../components/app/Tracklist.astro";
+import { albumHref, artistHref, lastDay, meta, monthHref, trackRows, yearHref, yearHue, years } from "../../lib/app-data";
+import { formatBigDuration, formatDate, formatDay, formatHours, formatMonth, formatNumber, formatPercent } from "../../lib/format";
+import type { YearRecap } from "../../lib/data-types";
+
+export function getStaticPaths() {
+  return years.map((recap, i) => ({
+    params: { year: recap.year },
+    props: { recap, before: years[i - 1]?.year ?? null, after: years[i + 1]?.year ?? null },
+  }));
+}
+
+const { recap, before, after } = Astro.props as { recap: YearRecap; before: string | null; after: string | null };
+const { year } = recap;
+const hue = yearHue(year);
+const inProgress = lastDay.startsWith(year);
+const gap = meta.gaps.find((g) => g.from.slice(0, 4) <= year && g.to.slice(0, 4) >= year);
+const delta = recap.previousMinutes ? recap.minutes / recap.previousMinutes - 1 : null;
+const track = recap.topTracks[0];
+const artist = recap.topArtists[0];
+const album = recap.topAlbums[0];
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+---
+<AppShell title={`Ton année ${year}`} tint={`hsl(${hue} 52% 36%)`}>
+  <div class="entity" data-entity>
+    <div class="sticky-head" data-sticky-head aria-hidden="true">
+      <span class="sticky-title">Ton année {year}</span>
+    </div>
+
+    <header class="hero" data-hero>
+      <PlaylistCover title={year} hue={hue} class="hero-cover" />
+      <div class="hero-text">
+        <span class="hero-kind">Rétrospective{inProgress ? " · en cours" : ""}</span>
+        <h1 class="hero-title">Ton année {year}</h1>
+        <p class="hero-meta">
+          <span><b>{formatBigDuration(recap.minutes)}</b> d’écoute</span>
+          <span class="dim">·</span>
+          <span><b>{formatNumber(recap.plays)}</b> écoutes</span>
+          {delta != null && <span class="dim">· {delta >= 0 ? "+" : "−"}{formatPercent(Math.abs(delta), 0)} de temps d’écoute par rapport à {before}</span>}
+          {!before && <span class="dim">· depuis le {formatDate(recap.from)}</span>}
+        </p>
+      </div>
+    </header>
+
+    <div class="page-body">
+      <nav class="recap-nav" aria-label="Autres années">
+        {before && <a class="pill-btn" href={yearHref(before)}>← {before}</a>}
+        {after && <a class="pill-btn" href={yearHref(after)}>{after} →</a>}
+      </nav>
+      {gap && (
+        <p class="data-gap flush">
+          Il manque les écoutes du {formatDate(gap.from)} au {formatDate(gap.to)} : cette page se complétera avec ton historique Spotify.
+        </p>
+      )}
+
+      <div class="highlights">
+        {track && <Highlight kicker="Ton titre de l’année" name={track.name} sub={track.artist} imageUrl={track.imageUrl} href={track.spotifyUrl} plays={track.plays} minutes={track.minutes} />}
+        {artist && <Highlight kicker="Ton artiste de l’année" name={artist.name} imageUrl={artist.imageUrl} href={artistHref(artist.id, artist.name)} plays={artist.plays} minutes={artist.minutes} round />}
+        {album && <Highlight kicker="Ton album de l’année" name={album.name} sub={album.artist} imageUrl={album.imageUrl} href={albumHref(album.id)} plays={album.plays} minutes={album.minutes} />}
+        {recap.discovery && <Highlight kicker="Ta découverte de l’année" name={recap.discovery.name} sub={`Parmi ${formatNumber(recap.newArtists ?? 0)} nouveaux artistes`} imageUrl={recap.discovery.imageUrl} href={artistHref(recap.discovery.id, recap.discovery.name)} plays={recap.discovery.plays} minutes={recap.discovery.minutes} round />}
+      </div>
+
+      <div class="stat-tiles entity-stats">
+        {recap.bestMonth && <div class="stat"><div class="stat-value">{capital(formatMonth(recap.bestMonth.month, true).split(" ")[0]!)}</div><div class="stat-label">ton plus gros mois</div><div class="stat-sub">{formatHours(recap.bestMonth.minutes)}</div></div>}
+        {recap.bestDay && <div class="stat"><div class="stat-value">{formatHours(recap.bestDay.minutes)}</div><div class="stat-label">ta plus grosse journée</div><div class="stat-sub">le {formatDay(recap.bestDay.day)}</div></div>}
+        {recap.bestHour != null && <div class="stat"><div class="stat-value">{recap.bestHour} h</div><div class="stat-label">ton heure préférée</div><div class="stat-sub">heure de Paris</div></div>}
+        <div class="stat"><div class="stat-value">{formatNumber(recap.longestStreakDays)} jours</div><div class="stat-label">ta plus longue série</div><div class="stat-sub">{formatNumber(recap.listeningDays)} jours d’écoute en tout</div></div>
+        <div class="stat"><div class="stat-value">{formatNumber(recap.tracks)}</div><div class="stat-label">titres différents</div><div class="stat-sub">de {formatNumber(recap.artists)} artistes</div></div>
+        {recap.genres[0] && <div class="stat"><div class="stat-value">{recap.genres[0]}</div><div class="stat-label">ton genre de l’année</div>{recap.genres.length > 1 && <div class="stat-sub">puis {recap.genres.slice(1).join(" et ")}</div>}</div>}
+      </div>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">Ton titre de chaque mois</h2>
+        </div>
+        <div class="card-grid">
+          {recap.monthTracks.map(({ month, track: t }) => (
+            <Card title={t.name} subtitle={t.artist} imageUrl={t.imageUrl} badge={capital(formatMonth(month).split(" ")[0]!)} href={monthHref(month)} playUrl={t.spotifyUrl} plays={t.plays} />
+          ))}
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head">
+          <h2 class="section-title">Mois par mois</h2>
+          <span class="section-note">Clique un mois pour ouvrir son classement</span>
+        </div>
+        <div class="chart-card">
+          <MonthlyBars data={recap.monthly} label={`Ton temps d’écoute par mois en ${year}`} height={160} />
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">Tes titres de {year}</h2></div>
+        <Tracklist rows={trackRows(recap.topTracks)} label={`Titres les plus écoutés en ${year}`} collapseAfter={10} />
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">Tes artistes de {year}</h2></div>
+        <div class="card-grid">
+          {recap.topArtists.map((a, i) => (
+            <Card title={a.name} imageUrl={a.imageUrl} href={artistHref(a.id, a.name)} playUrl={a.spotifyUrl} round rank={i + 1} plays={a.plays} minutes={a.minutes} />
+          ))}
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-head"><h2 class="section-title">Tes albums de {year}</h2></div>
+        <div class="card-grid">
+          {recap.topAlbums.map((al, i) => (
+            <Card title={al.name} subtitle={al.artist} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.spotifyUrl} rank={i + 1} plays={al.plays} minutes={al.minutes} />
+          ))}
+        </div>
+      </section>
+    </div>
+  </div>
+</AppShell>
+
+<script>
+  import { initEntityPage } from "../../lib/entity-page";
+  document.addEventListener("astro:page-load", initEntityPage);
+</script>

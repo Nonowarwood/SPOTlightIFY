@@ -1,94 +1,73 @@
-import type { AlbumDetailsCache, AlbumImageCache, ArtistGenreCache, ArtistImageCache, RawPlay } from "./lib/types.ts";
-import { effectiveMsPlayed, isCountedPlay } from "./lib/types.ts";
+import type { AlbumDetailsCache, ArtistGenreCache, Play } from "./lib/types.ts";
+import { byPlays, effectiveMsPlayed, isCountedPlay } from "./lib/types.ts";
+import type { Catalog } from "./lib/items.ts";
+import { toMinutes as minutes } from "./lib/items.ts";
+import type { Tally } from "./lib/tally.ts";
+import { bump, mostCommon } from "./lib/tally.ts";
+import { parisDay } from "./lib/paris-time.ts";
+import { monthRange } from "./trends.ts";
 import { albumUrl, artistUrl, trackId, trackUrl } from "./lib/spotify-links.ts";
-import { buildAlbumKeyFn } from "./overview.ts";
 import type {
   AlbumPage,
   AlbumPagesData,
   ArtistPage,
   ArtistPagesData,
-  ArtistsData,
   EntityTrack,
-  OverviewData,
   PlaylistsData,
+  RecapsData,
   RecentPlaysData,
+  TopsData,
 } from "../../src/lib/data-types.ts";
 
-/** Pages are generated for the most-played artists and albums, plus every
- *  one the site links to anywhere; the rest link out to Spotify. Bounded so
- *  the build and these files stay small (an aggregate, not a dump). */
-const TOP_ARTISTS = 300;
+/** Pages are generated for every artist played a few times and for the most
+ *  played albums, plus everything the site links to anywhere; the rest link
+ *  out to Spotify. Bounded so the build and these files stay small (an
+ *  aggregate, not a dump). */
+const MIN_ARTIST_PLAYS = 5;
 const TOP_ALBUMS = 400;
 const ARTIST_TOP_TRACKS = 10;
 const ARTIST_ALBUMS = 12;
 const MONTHS = 24;
 
 interface Caches {
-  artistImageCache: ArtistImageCache;
-  albumImageCache: AlbumImageCache;
   albumDetailsCache: AlbumDetailsCache;
   genreCache: ArtistGenreCache;
 }
 
 interface Linked {
-  overview: OverviewData;
-  artists: ArtistsData;
+  tops: TopsData;
   playlists: PlaylistsData;
   recentPlays: RecentPlaysData;
-}
-
-interface Tally {
-  ms: number;
-  plays: number;
-  sample: RawPlay;
+  recaps: RecapsData;
 }
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-
-function bump(map: Map<string, Tally>, key: string, p: RawPlay, ms: number, counted: boolean): void {
-  const t = map.get(key) ?? { ms: 0, plays: 0, sample: p };
-  t.ms += ms;
-  if (counted) t.plays++;
-  // The sample supplies cover and links: prefer one that carries the ids.
-  if (!t.sample.album_id && p.album_id) t.sample = p;
-  map.set(key, t);
-}
 
 function count(map: Map<string, number>, key: string | null): void {
   if (key) map.set(key, (map.get(key) ?? 0) + 1);
 }
 
-function mostCommon(map: Map<string, number>): string | null {
-  let best: string | null = null;
-  let n = -1;
-  for (const [k, v] of map) {
-    if (v > n) {
-      best = k;
-      n = v;
-    }
-  }
-  return best;
-}
+/** How many of these got at least one play that counts. */
+const listened = (map: Map<string, Tally>): number => [...map.values()].filter((t) => t.plays > 0).length;
 
-function lastMonths(n: number, now = new Date()): string[] {
-  const out: string[] = [];
-  for (let i = n - 1; i >= 0; i--) {
-    out.push(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)).toISOString().slice(0, 7));
-  }
-  return out;
+/** The last `n` months, oldest first ("2024-08" keys, Paris time). */
+function lastMonths(n: number, now: number): string[] {
+  const to = parisDay(now).slice(0, 7);
+  const [y, m] = to.split("-").map(Number) as [number, number];
+  const from = new Date(Date.UTC(y, m - n, 1)).toISOString().slice(0, 7);
+  return monthRange(from, to);
 }
-
-const byPlays = (a: Tally, b: Tally) => b.plays - a.plays || b.ms - a.ms;
-const minutes = (ms: number) => Math.round(ms / 60000);
 
 export function buildEntityPages(
-  plays: RawPlay[],
+  plays: Play[],
+  catalog: Catalog,
   caches: Caches,
   linked: Linked,
+  now = Date.now(),
 ): { artists: ArtistPagesData; albums: AlbumPagesData } {
-  const albumKey = buildAlbumKeyFn(plays);
+  const { albumKey } = catalog;
   const totalMs = plays.reduce((sum, p) => sum + effectiveMsPlayed(p), 0);
-  const months = lastMonths(MONTHS);
+  const months = lastMonths(MONTHS, now);
 
   // ───── Group every play by artist and by album ─────
   interface ArtistAcc {
@@ -111,7 +90,7 @@ export function buildEntityPages(
     byTrackId: Map<string, Tally>;
     byTrackName: Map<string, Tally>;
     first: string;
-    sample: RawPlay;
+    sample: Play;
   }
   const artistAcc = new Map<string, ArtistAcc>();
   const albumAcc = new Map<string, AlbumAcc>();
@@ -122,45 +101,57 @@ export function buildEntityPages(
 
     let a = artistAcc.get(p.artist_name);
     if (!a) {
-      a = { name: p.artist_name, ms: 0, plays: 0, ids: new Map(), tracks: new Map(), albums: new Map(), months: new Map(), first: p.played_at };
+      a = { name: p.artist_name, ms: 0, plays: 0, ids: new Map(), tracks: new Map(), albums: new Map(), months: new Map(), first: "" };
       artistAcc.set(p.artist_name, a);
     }
     a.ms += ms;
-    if (counted) a.plays++;
+    if (counted) {
+      a.plays++;
+      a.first ||= p.day;
+    }
     count(a.ids, p.artist_id);
-    bump(a.tracks, p.track_name, p, ms, counted);
-    bump(a.albums, albumKey(p), p, ms, counted);
-    const month = p.played_at.slice(0, 7);
+    bump(a.tracks, p.track_name, p);
+    bump(a.albums, albumKey(p), p);
+    const month = p.day.slice(0, 7);
     a.months.set(month, (a.months.get(month) ?? 0) + ms);
 
     const key = albumKey(p);
     let al = albumAcc.get(key);
     if (!al) {
-      al = { key, ms: 0, plays: 0, ids: new Map(), artistNames: new Map(), artistIds: new Map(), byTrackId: new Map(), byTrackName: new Map(), first: p.played_at, sample: p };
+      al = { key, ms: 0, plays: 0, ids: new Map(), artistNames: new Map(), artistIds: new Map(), byTrackId: new Map(), byTrackName: new Map(), first: "", sample: p };
       albumAcc.set(key, al);
     }
     al.ms += ms;
-    if (counted) al.plays++;
+    if (counted) {
+      al.plays++;
+      al.first ||= p.day;
+    }
     count(al.ids, p.album_id);
     count(al.artistNames, p.artist_name);
     count(al.artistIds, p.artist_id);
-    if (p.track_uri) bump(al.byTrackId, trackId(p.track_uri), p, ms, counted);
-    bump(al.byTrackName, fold(p.track_name), p, ms, counted);
+    if (p.track_uri) bump(al.byTrackId, trackId(p.track_uri), p);
+    bump(al.byTrackName, fold(p.track_name), p);
     if (!al.sample.album_id && p.album_id) al.sample = p;
   }
 
   // ───── Albums ─────
-  const rankedAlbums = [...albumAcc.values()].sort((x, y) => y.ms - x.ms);
+  const rankedAlbums = [...albumAcc.values()].sort(byPlays);
   const albumRank = new Map(rankedAlbums.map((al, i) => [al.key, i + 1]));
   const wantedAlbumIds = new Set<string>();
-  for (const w of Object.values(linked.overview.windows)) for (const x of w.topAlbums) if (x.id) wantedAlbumIds.add(x.id);
-  for (const pl of linked.playlists.playlists) for (const t of pl.tracks) if (t.albumId) wantedAlbumIds.add(t.albumId);
+  const recaps = [...linked.recaps.years, ...linked.recaps.months];
+  const linkedTracks = [...linked.playlists.playlists.flatMap((pl) => pl.tracks), ...recaps.flatMap((r) => r.topTracks)];
+  const linkedAlbums = [...Object.values(linked.tops.windows).flatMap((w) => w.albums), ...recaps.flatMap((r) => r.topAlbums)];
+  const linkedArtists = [...Object.values(linked.tops.windows).flatMap((w) => w.artists), ...recaps.flatMap((r) => r.topArtists)];
+  for (const x of linkedAlbums) if (x.id) wantedAlbumIds.add(x.id);
+  for (const t of linkedTracks) if (t.albumId) wantedAlbumIds.add(t.albumId);
   for (const x of linked.recentPlays.albums) if (x.id) wantedAlbumIds.add(x.id);
 
   const albumPages: AlbumPage[] = [];
+  const seenAlbumIds = new Set<string>();
   rankedAlbums.forEach((al, i) => {
     const id = mostCommon(al.ids);
-    if (!id || (i >= TOP_ALBUMS && !wantedAlbumIds.has(id))) return;
+    if (!id || seenAlbumIds.has(id) || (i >= TOP_ALBUMS && !wantedAlbumIds.has(id))) return;
+    seenAlbumIds.add(id);
     const details = caches.albumDetailsCache[id];
     const hasDetails = details && details.tracks.length > 0;
 
@@ -184,7 +175,7 @@ export function buildEntityPages(
       name: hasDetails && details.name ? details.name : al.sample.album_name,
       artist: mostCommon(al.artistNames) ?? al.sample.artist_name,
       artistId: mostCommon(al.artistIds),
-      imageUrl: caches.albumImageCache[id]?.imageUrl ?? details?.imageUrl ?? null,
+      imageUrl: catalog.albumImage(id) ?? details?.imageUrl ?? null,
       spotifyUrl: albumUrl(id),
       releaseDate: details?.releaseDate || null,
       releaseDatePrecision: details?.releaseDatePrecision || null,
@@ -193,28 +184,28 @@ export function buildEntityPages(
       rank: albumRank.get(al.key)!,
       plays: al.plays,
       minutes: minutes(al.ms),
-      firstMonth: al.first.slice(0, 7),
+      firstMonth: (al.first || al.sample.day).slice(0, 7),
       tracksPlayed: tracks.filter((t) => t.plays > 0).length,
       tracks,
     });
   });
 
   // ───── Artists ─────
-  const rankedArtists = [...artistAcc.values()].sort((x, y) => y.ms - x.ms);
-  const wantedArtists = new Set(rankedArtists.slice(0, TOP_ARTISTS).map((a) => a.name));
-  for (const w of Object.values(linked.overview.windows)) {
-    for (const x of w.topArtists) wantedArtists.add(x.name);
-    for (const x of [...w.topTracks, ...w.topAlbums]) if (x.sublabel) wantedArtists.add(x.sublabel);
-  }
-  for (const list of Object.values(linked.artists.windows)) for (const x of list) wantedArtists.add(x.name);
-  for (const pl of linked.playlists.playlists) for (const t of pl.tracks) wantedArtists.add(t.artist);
+  const rankedArtists = [...artistAcc.values()].sort(byPlays);
+  const wantedArtists = new Set(rankedArtists.filter((a) => a.plays >= MIN_ARTIST_PLAYS).map((a) => a.name));
+  for (const x of linkedArtists) wantedArtists.add(x.name);
+  for (const t of linkedTracks) wantedArtists.add(t.artist);
+  for (const x of linkedAlbums) wantedArtists.add(x.artist);
   for (const x of linked.recentPlays.albums) wantedArtists.add(x.sublabel);
   for (const al of albumPages) wantedArtists.add(al.artist);
 
   const artistPages: ArtistPage[] = [];
+  // Two spellings of a name can share an id; the page goes to the first.
+  const seenIds = new Set<string>();
   rankedArtists.forEach((a, i) => {
     const id = mostCommon(a.ids);
-    if (!id || !wantedArtists.has(a.name)) return;
+    if (!id || seenIds.has(id) || !wantedArtists.has(a.name)) return;
+    seenIds.add(id);
 
     const topTracks: EntityTrack[] = [...a.tracks.values()]
       .sort(byPlays)
@@ -223,7 +214,7 @@ export function buildEntityPages(
         name: t.sample.track_name,
         albumId: t.sample.album_id,
         albumName: t.sample.album_name,
-        imageUrl: t.sample.album_id ? (caches.albumImageCache[t.sample.album_id]?.imageUrl ?? null) : null,
+        imageUrl: catalog.albumImage(t.sample.album_id),
         spotifyUrl: t.sample.track_uri ? trackUrl(t.sample.track_uri) : null,
         durationMs: t.sample.track_duration_ms,
         plays: t.plays,
@@ -231,14 +222,14 @@ export function buildEntityPages(
       }));
 
     const albums = [...a.albums.values()]
-      .sort((x, y) => y.ms - x.ms)
+      .sort(byPlays)
       .slice(0, ARTIST_ALBUMS)
       .map((t) => {
         const albumId = t.sample.album_id;
         return {
           id: albumId,
           name: t.sample.album_name,
-          imageUrl: albumId ? (caches.albumImageCache[albumId]?.imageUrl ?? null) : null,
+          imageUrl: catalog.albumImage(albumId),
           year: albumId ? (caches.albumDetailsCache[albumId]?.releaseDate?.slice(0, 4) || null) : null,
           plays: t.plays,
           minutes: minutes(t.ms),
@@ -248,15 +239,15 @@ export function buildEntityPages(
     artistPages.push({
       id,
       name: a.name,
-      imageUrl: caches.artistImageCache[id]?.imageUrl ?? null,
+      imageUrl: catalog.artistImage(id),
       genres: (caches.genreCache[id]?.genres ?? []).slice(0, 5),
       spotifyUrl: artistUrl(id),
       rank: i + 1,
       plays: a.plays,
       minutes: minutes(a.ms),
       share: totalMs ? Math.round((a.ms / totalMs) * 10000) / 10000 : 0,
-      trackCount: a.tracks.size,
-      albumCount: a.albums.size,
+      trackCount: listened(a.tracks),
+      albumCount: listened(a.albums),
       firstMonth: a.first.slice(0, 7),
       monthly: months.map((m) => ({ month: m, minutes: minutes(a.months.get(m) ?? 0) })),
       topTracks,

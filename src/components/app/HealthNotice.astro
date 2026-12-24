@@ -1,0 +1,41 @@
+---
+// Says so, on the site itself, when the data has stopped flowing: the last
+// outage went unnoticed for four months. Two independent sources:
+// - the problems found by spotlightify-data's daily check, known at build;
+// - the age of this very page, checked in the browser: the site is rebuilt
+//   every night, so an old page means that chain is broken.
+import { meta } from "../../lib/app-data";
+
+interface Props {
+  /** Shown when the check ran and found nothing (Paramètres). */
+  okText?: string;
+}
+const { okText } = Astro.props;
+---
+<div class="health" data-health data-built={meta.generatedAt} data-ok-text={meta.checkedAt ? okText : undefined}>
+  {meta.alerts.map((alert) => <p class="health-alert" role="status">{alert}</p>)}
+</div>
+
+<script>
+  const STALE_AFTER_H = 48;
+
+  function check() {
+    for (const root of document.querySelectorAll<HTMLElement>("[data-health]")) {
+      if (root.dataset.checked) continue;
+      root.dataset.checked = "true";
+      const hours = (Date.now() - Date.parse(root.dataset.built!)) / 3_600_000;
+      const add = (className: string, text: string) => {
+        const p = document.createElement("p");
+        p.className = className;
+        p.textContent = text;
+        root.append(p);
+      };
+      if (hours > STALE_AFTER_H) {
+        add("health-alert", `Le site n’a pas été mis à jour depuis ${Math.floor(hours / 24)} jours : la mise en ligne automatique est en panne.`);
+      } else if (root.childElementCount === 0 && root.dataset.okText) {
+        add("health-ok", root.dataset.okText);
+      }
+    }
+  }
+  document.addEventListener("astro:page-load", check);
+</script>

@@ -21,6 +21,18 @@ export interface RawPlay {
   source: "historical" | "recently-played";
 }
 
+/** A play as the aggregators see it: the raw record plus its instant, already
+ *  resolved to Paris time once by parse-raw.ts. Use `day`/`hour` for anything
+ *  calendar-based, never a slice of `played_at` (that's UTC). */
+export interface Play extends RawPlay {
+  /** played_at in ms. Both sources stamp the moment the play *ended*. */
+  t: number;
+  /** Paris calendar day, YYYY-MM-DD. */
+  day: string;
+  /** Paris hour, 0–23. */
+  hour: number;
+}
+
 export interface ArtistGenreCache {
   [artistId: string]: {
     name: string;
@@ -59,27 +71,6 @@ export interface AlbumDetailsCache {
   };
 }
 
-export interface TopItemRaw {
-  id: string;
-  name: string;
-  imageUrl: string | null;
-}
-
-export interface TopTrackItemRaw extends TopItemRaw {
-  artistNames: string[];
-  albumName: string;
-  albumImageUrl: string | null;
-}
-
-/** Mirrors spotlightify-data's TopSnapshot — the daily short/medium/long_term
- *  top-items snapshot used as an immediate approximate-history proxy. */
-export interface TopSnapshotRaw {
-  fetchedAt: string;
-  short_term: { artists: TopItemRaw[]; tracks: TopTrackItemRaw[] };
-  medium_term: { artists: TopItemRaw[]; tracks: TopTrackItemRaw[] };
-  long_term: { artists: TopItemRaw[]; tracks: TopTrackItemRaw[] };
-}
-
 /** Best-available listened duration: real ms_played for historical records,
  *  falls back to the track's full duration for live-poller records (the
  *  closest approximation available — see RawPlay's source-dependent fields). */
@@ -94,3 +85,8 @@ export const COUNTED_PLAY_MS = 30_000;
 export function isCountedPlay(record: RawPlay): boolean {
   return effectiveMsPlayed(record) >= COUNTED_PLAY_MS;
 }
+
+/** The one ranking rule of the site: number of plays, listening time to
+ *  break ties. The cards show plays, so the order has to follow them. */
+export const byPlays = (a: { plays: number; ms: number }, b: { plays: number; ms: number }): number =>
+  b.plays - a.plays || b.ms - a.ms;

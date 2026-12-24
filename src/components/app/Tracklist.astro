@@ -5,7 +5,8 @@
 // site's own pages; the title and the play button open the track in Spotify.
 import Cover from "./Cover.astro";
 import Icon from "./Icon.astro";
-import { formatNumber, formatTrackTime } from "../../lib/format";
+import { linkTarget } from "../../lib/app-data";
+import { formatNumber, formatPlays, formatTrackTime } from "../../lib/format";
 
 export interface TracklistRow {
   name: string;
@@ -18,6 +19,10 @@ export interface TracklistRow {
   albumHref?: string | null;
   durationMs?: number | null;
   plays: number;
+  /** Written instead of the bare number of plays ("27 fois sur 31"). */
+  value?: string;
+  /** Places gained or lost, or "new" to the list. */
+  move?: number | "new";
   /** Shown instead of the row's position (track number on album pages). */
   index?: number;
   /** Greys the row out (tracks you never played). */
@@ -33,25 +38,37 @@ interface Props {
   covers?: boolean;
   /** Column header row. */
   head?: boolean;
+  /** Title of the column of figures. */
+  playsLabel?: string;
   /** Rows past this number start hidden behind "Afficher plus". */
   collapseAfter?: number;
 }
-const { rows, label, album = true, covers = true, head = true, collapseAfter } = Astro.props;
+const { rows, label, album = true, covers = true, head = true, playsLabel = "Tes écoutes", collapseAfter } = Astro.props;
 const max = Math.max(1, ...rows.map((r) => r.plays));
-const isExternal = (href?: string | null) => !!href && href.startsWith("http");
+const hasMoves = rows.some((r) => r.move !== undefined);
+const places = (n: number) => `${n} place${n > 1 ? "s" : ""}`;
+function describeMove(move: number | "new") {
+  if (move === "new") return { text: "●", title: "Nouveau dans la liste", kind: "new" };
+  if (move > 0) return { text: `↑${move}`, title: `${places(move)} de gagnée${move > 1 ? "s" : ""}`, kind: "up" };
+  if (move < 0) return { text: `↓${-move}`, title: `${places(-move)} de perdue${move < -1 ? "s" : ""}`, kind: "down" };
+  return { text: "=", title: "Même place", kind: "same" };
+}
 const hiddenCount = collapseAfter != null ? Math.max(0, rows.length - collapseAfter) : 0;
 ---
-<div class:list={["tracklist", { "no-album": !album, plain: !head }]} role="table" aria-label={label}>
+<div class:list={["tracklist", { "no-album": !album, plain: !head, "has-moves": hasMoves }]} role="table" aria-label={label}>
   {head && (
     <div class="tl-row tl-head" role="row">
       <span role="columnheader" class="tl-idx">#</span>
+      {hasMoves && <span role="columnheader"><span class="sr-only">Évolution</span></span>}
       <span role="columnheader">Titre</span>
       {album && <span role="columnheader" class="tl-album">Album</span>}
-      <span role="columnheader" class="tl-plays">Tes écoutes</span>
+      <span role="columnheader" class="tl-plays">{playsLabel}</span>
       <span role="columnheader" class="tl-time" aria-label="Durée"><Icon name="clock" size={16} /></span>
     </div>
   )}
-  {rows.map((row, i) => (
+  {rows.map((row, i) => {
+    const move = row.move !== undefined ? describeMove(row.move) : null;
+    return (
     <div
       class:list={["tl-row", { dim: row.dim, "tl-more": collapseAfter != null && i >= collapseAfter }]}
       role="row"
@@ -65,6 +82,12 @@ const hiddenCount = collapseAfter != null ? Math.max(0, rows.length - collapseAf
           </a>
         )}
       </span>
+      {hasMoves && (
+        <span role="cell" class:list={["tl-move", move?.kind]} title={move?.title}>
+          <span aria-hidden="true">{move?.text}</span>
+          <span class="sr-only">{move?.title}</span>
+        </span>
+      )}
       <span role="cell" class="tl-title">
         {covers && <Cover src={row.imageUrl} size={40} />}
         <span class="tl-text">
@@ -76,7 +99,7 @@ const hiddenCount = collapseAfter != null ? Math.max(0, rows.length - collapseAf
           {row.sub && (
             <span class="tl-artist">
               {row.subHref ? (
-                <a href={row.subHref} target={isExternal(row.subHref) ? "_blank" : undefined} rel={isExternal(row.subHref) ? "noopener" : undefined}>{row.sub}</a>
+                <a href={row.subHref} {...linkTarget(row.subHref)}>{row.sub}</a>
               ) : (
                 row.sub
               )}
@@ -87,19 +110,20 @@ const hiddenCount = collapseAfter != null ? Math.max(0, rows.length - collapseAf
       {album && (
         <span role="cell" class="tl-album">
           {row.albumHref ? (
-            <a href={row.albumHref} target={isExternal(row.albumHref) ? "_blank" : undefined} rel={isExternal(row.albumHref) ? "noopener" : undefined}>{row.album}</a>
+            <a href={row.albumHref} {...linkTarget(row.albumHref)}>{row.album}</a>
           ) : (
             <span>{row.album}</span>
           )}
         </span>
       )}
-      <span role="cell" class="tl-plays" title={`${formatNumber(row.plays)} écoute${row.plays > 1 ? "s" : ""}`}>
+      <span role="cell" class="tl-plays" title={row.value ?? formatPlays(row.plays)}>
         <span class="pbar" aria-hidden="true"><i style={`width:${(row.plays / max) * 100}%`}></i></span>
-        <b>{formatNumber(row.plays)}</b>
+        <b>{row.value ?? formatNumber(row.plays)}</b>
       </span>
       <span role="cell" class="tl-time">{row.durationMs ? formatTrackTime(row.durationMs) : ""}</span>
     </div>
-  ))}
+    );
+  })}
 </div>
 {hiddenCount > 0 && (
   <button class="show-more" type="button" data-show-more data-less="Afficher moins">Afficher plus</button>
