@@ -86,6 +86,7 @@ export const firstName = profile.displayName?.trim().split(/\s+/)[0] ?? null;
 
 /** Time windows offered by the home page chips. */
 export const WINDOWS = [
+  { key: "last7d", label: "Cette semaine", suffix: "de la semaine", lead: "d’écoute ces 7 derniers jours", before: "les 7 jours d’avant" },
   { key: "last30d", label: "Ce mois-ci", suffix: "du mois", lead: "d’écoute ces 30 derniers jours", before: "les 30 jours d’avant" },
   { key: "last365d", label: "Cette année", suffix: "de l’année", lead: "d’écoute ces 12 derniers mois", before: "les 12 mois d’avant" },
   { key: "allTime", label: "Depuis le début", suffix: "de tous les temps", lead: "d’écoute depuis le début", before: "" },
@@ -93,6 +94,7 @@ export const WINDOWS = [
 
 /** The generated playlist that matches each window. */
 export const PLAYLIST_FOR: Record<WindowKey, string> = {
+  last7d: "cette-semaine",
   last30d: "top-du-mois",
   last365d: "top-de-l-annee",
   allTime: "top-de-tout-temps",

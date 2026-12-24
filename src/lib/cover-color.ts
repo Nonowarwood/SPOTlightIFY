@@ -3,6 +3,8 @@
 // the image can be read back from a canvas.
 
 const cache = new Map<string, Promise<string | null>>();
+/** Colours already worked out, to use without waiting a frame. */
+const known = new Map<string, string>();
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255; g /= 255; b /= 255;
@@ -48,6 +50,12 @@ async function compute(url: string): Promise<string | null> {
 
 export function coverColor(url: string | null | undefined): Promise<string | null> {
   if (!url) return Promise.resolve(null);
-  if (!cache.has(url)) cache.set(url, compute(url));
+  if (!cache.has(url)) {
+    const color = compute(url);
+    color.then((c) => c && known.set(url, c));
+    cache.set(url, color);
+  }
   return cache.get(url)!;
 }
+
+export const knownColor = (url: string | null | undefined): string | undefined => (url ? known.get(url) : undefined);

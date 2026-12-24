@@ -170,5 +170,5 @@ const bestMonth = trends.monthly.reduce((a, b) => (b.minutes > a.minutes ? b : a
 
 <script>
   import { initEntityPage } from "../lib/entity-page";
-  document.addEventListener("astro:page-load", initEntityPage);
+  initEntityPage();
 </script>

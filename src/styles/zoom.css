@@ -1,0 +1,145 @@
+/* SPOTlightIFY — artwork in full (src/lib/juice/zoom.ts). */
+
+.can-zoom {
+  cursor: zoom-in;
+}
+
+.zoom {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  cursor: zoom-out;
+  touch-action: none;
+  outline: none;
+  --glow: var(--glow-1);
+}
+
+.zoom::backdrop {
+  background: none;
+}
+
+/* Everything behind goes out of focus and takes the light of the cover. */
+.zoom-veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--glow) 60%, transparent), color-mix(in srgb, var(--bg) 72%, transparent) 78%);
+  -webkit-backdrop-filter: blur(26px) saturate(1.25);
+  backdrop-filter: blur(26px) saturate(1.25);
+  opacity: 0;
+}
+
+.zoom.is-open .zoom-veil {
+  opacity: 1;
+}
+
+.zoom-frame {
+  position: absolute;
+  inset: 0;
+  width: min(88vw, 80dvh, 760px);
+  height: min(88vw, 80dvh, 760px);
+  margin: auto;
+  perspective: 1500px;
+}
+
+.zoom-glow {
+  position: absolute;
+  inset: 4%;
+  border-radius: 24px;
+  background: var(--glow);
+  filter: blur(56px) brightness(1.7) saturate(1.2);
+  opacity: 0;
+}
+
+.zoom.is-open .zoom-glow {
+  opacity: 0.8;
+}
+
+.zoom-art {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--raised);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.zoom-art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.zoom-art > .cover {
+  width: 100%;
+  border-radius: 0;
+}
+
+.zoom-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.zoom-close:hover {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.zoom.is-open .zoom-close {
+  opacity: 1;
+}
+
+/* Escape counts as using the keyboard: no focus ring on the way out. */
+.zoom:not(.is-open) .zoom-close {
+  outline: none;
+}
+
+html[data-motion="on"] :is(.zoom-veil, .zoom-glow, .zoom-close) {
+  transition: opacity 0.34s ease;
+}
+
+html[data-motion="on"] .zoom-art {
+  transform: rotateX(calc(var(--ty, 0) * -11deg)) rotateY(calc(var(--tx, 0) * 13deg));
+  will-change: transform;
+}
+
+/* The light falls on the other side. */
+html[data-motion="on"] .zoom-glow {
+  transform: translate(calc(var(--tx, 0) * -30px), calc(var(--ty, 0) * -30px + 18px));
+  will-change: transform;
+}
+
+html[data-motion="on"] .zoom-art::after {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.1) 26%, transparent 46%);
+  transform: translate(calc(var(--tx, 0) * 26%), calc(var(--ty, 0) * 26%));
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+
+html[data-motion="on"] .zoom.is-lit .zoom-art::after {
+  opacity: 1;
+}

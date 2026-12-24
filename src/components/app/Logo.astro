@@ -19,7 +19,7 @@ const uid = `lg${Math.random().toString(36).slice(2, 8)}`;
     <defs>
       <linearGradient id={uid} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#ffffff" />
-        <stop offset="1" stop-color={mono ? "#ffffff" : "#8fd7ff"} />
+        <stop offset="1" stop-color="#ffffff" style={mono ? undefined : "stop-color:var(--site-accent-hover)"} />
       </linearGradient>
     </defs>
     <g fill={`url(#${uid})`}>

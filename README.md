@@ -70,7 +70,7 @@ A failed check also fails its GitHub run, which sends a mail.
 
 ## Pages
 
-- `/` — Accueil: the period's listening time and figures, shortcuts, shelves of
+- `/` — Accueil: this week, month, year or all time: listening time and figures, shortcuts, shelves of
   top artists, tracks and albums (with ranks and play counts).
 - `/playlist/<slug>/` — generated playlists: this week, top 50 of the month and
   of the year, top 100 of all time, with the places won or lost since the same
@@ -83,12 +83,26 @@ A failed check also fails its GitHub run, which sends a mail.
 - `/profil/` — profile (name and picture synced daily from Spotify), records,
   monthly listening, hour × day grid, how you listen (devices, skips, countries;
   only known for the plays of the export), last 53 weeks day by day.
-- `/parametres/` — accent colour, animated background, default period (kept in
+- `/parametres/` — site and accent colours, animated background, animations, default period (kept in
   the browser's localStorage).
 
 The search field covers everything you ever listened to
 (`src/pages/search-index.json.ts`, downloaded on first use). Artists and albums
 without a page open on Spotify.
+
+## Motion
+
+The site answers the pointer: covers lean and fly to their page, figures roll, rankings reshuffle from their previous order, the light follows the artwork. It all lives in `src/lib/juice/` and `src/styles/juice.css`, with no dependency.
+
+- `<html data-motion="on|off">` is set before first paint. It is "off" when « Animations » is switched off in Paramètres or when the system asks for reduced motion; nothing moves and nothing is hidden then.
+- Blocks are hidden by CSS until they scroll into view and get the class `seen`. If the script never loads, everything is shown after 4 seconds.
+- An entrance plays once: coming back to a page restores the scroll position and shows it as it was.
+- Artwork in full (`zoom.ts`, `zoom.css`): a click on the cover of a page header, a track row or the player enlarges it. It loads Spotify's 640 px file, then the original (up to 2000 px) when there is one.
+- Page scripts start with `onPage(selector, init)` (`src/lib/page.ts`), which runs before the transition ends.
+
+## Colours
+
+Every colour is written once, in blue, in `src/styles/palette.css`. « Couleur du site » (Paramètres) turns the whole palette by `--site-turn` degrees in OKLCH, which keeps lightness and contrast; « Graphite » removes the colour. The background video follows through a blend layer (`.backdrop-hue`). Use the variables, never a literal colour, or it will stay blue.
 
 ## How things are counted
 

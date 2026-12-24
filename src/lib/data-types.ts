@@ -28,7 +28,8 @@ export interface AlbumRank {
   spotifyUrl: string | null;
 }
 
-export type WindowKey = "last30d" | "last365d" | "allTime";
+/** Periods of the home page. */
+export type WindowKey = "last7d" | "last30d" | "last365d" | "allTime";
 
 /** Top artists and albums of each period of the home page. */
 export interface TopsData {
@@ -171,11 +172,9 @@ export interface SearchIndex {
   tracks: [name: string, artist: number, album: number, plays: number][];
 }
 
-export type PeriodKey = "last7d" | "last30d" | "last365d" | "allTime";
-
 /** Headline numbers of one period (scripts/aggregate/periods.ts). */
 export interface PeriodStats {
-  key: PeriodKey;
+  key: WindowKey;
   minutes: number;
   plays: number;
   tracks: number;
@@ -194,7 +193,7 @@ export interface PeriodStats {
 }
 
 export interface PeriodsData {
-  periods: Record<PeriodKey, PeriodStats>;
+  periods: Record<WindowKey, PeriodStats>;
 }
 
 /** A track on an artist page. */

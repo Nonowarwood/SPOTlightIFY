@@ -105,5 +105,5 @@ const more = (artistPage?.albums ?? []).filter((a) => a.id !== album.id).slice(0
 
 <script>
   import { initEntityPage } from "../../lib/entity-page";
-  document.addEventListener("astro:page-load", initEntityPage);
+  initEntityPage();
 </script>

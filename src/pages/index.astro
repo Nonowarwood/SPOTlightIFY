@@ -28,6 +28,7 @@ import {
   years,
 } from "../lib/app-data";
 import { formatBigDuration, formatDate, formatHours, formatNumber, formatTotal } from "../lib/format";
+import type { WindowKey } from "../lib/data-types";
 
 const DEFAULT_WINDOW = "last30d";
 const bySlug = new Map(playlists.map((p) => [p.slug, p]));
@@ -38,7 +39,8 @@ const bySlug = new Map(playlists.map((p) => [p.slug, p]));
 const DAY = 86_400_000;
 const daysAgo = (day: string) => (Date.parse(lastDay) - Date.parse(day)) / DAY;
 const gap = meta.gaps.filter((g) => daysAgo(g.to) <= 365).sort((a, b) => b.days - a.days)[0];
-const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d" ? 30 : 365);
+const count = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n > 1 ? many : one}`;
+const gapTouches = (key: WindowKey) => gap && daysAgo(gap.to) <= periods[key].spanDays;
 ---
 <AppShell title="Accueil">
   <div class="home" data-home data-first-name={firstName ?? ""}>
@@ -88,12 +90,16 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
               </p>
             )}
 
+            {stats.plays === 0 ? (
+              <p class="data-gap">Rien à classer pour l’instant : aucune écoute sur cette période.</p>
+            ) : (
+            <>
             <div class="shortcuts">
               <div class="shortcut">
                 <PlaylistCover title={playlist.title} hue={playlist.hue} size={64} />
                 <span class="shortcut-text">
                   <a class="shortcut-name card-link" href={playlistHref(playlist.slug)}>{playlist.title}</a>
-                  <span class="shortcut-stat">{playlist.tracks.length} titres · {formatTotal(playlist.totalDurationMs)}</span>
+                  <span class="shortcut-stat">{count(playlist.tracks.length, "titre")} · <span>{formatTotal(playlist.totalDurationMs)}</span></span>
                 </span>
                 {playlist.tracks[0]?.spotifyUrl && (
                   <a class="play-fab shortcut-play" href={playlist.tracks[0].spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${playlist.title} dans Spotify`}>
@@ -106,7 +112,7 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
                   <Cover src={al.imageUrl} size={64} />
                   <span class="shortcut-text">
                     <a class="shortcut-name card-link" href={albumHref(al.id) ?? undefined}>{al.name}</a>
-                    <span class="shortcut-stat">{formatNumber(al.plays)} écoutes · {formatHours(al.minutes)}</span>
+                    <span class="shortcut-stat">{count(al.plays, "écoute")} · <span>{formatHours(al.minutes)}</span></span>
                   </span>
                   {al.spotifyUrl && (
                     <a class="play-fab shortcut-play" href={al.spotifyUrl} target="_blank" rel="noopener" aria-label={`Écouter ${al.name} dans Spotify`}>
@@ -117,7 +123,7 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
               ))}
             </div>
 
-            <Shelf title={`Tes artistes ${w.suffix}`} subtitle={`${formatNumber(stats.artists)} artistes écoutés`}>
+            <Shelf title={`Tes artistes ${w.suffix}`} subtitle={count(stats.artists, "artiste écouté", "artistes écoutés")}>
               {topArtists.map((a, i) => (
                 <Card title={a.name} imageUrl={a.imageUrl} href={artistHref(a.id, a.name)} playUrl={a.spotifyUrl} round rank={i + 1} plays={a.plays} minutes={a.minutes} />
               ))}
@@ -134,6 +140,9 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
                 <Card title={al.name} subtitle={al.artist} imageUrl={al.imageUrl} href={albumHref(al.id)} playUrl={al.spotifyUrl} rank={i + 1} plays={al.plays} minutes={al.minutes} />
               ))}
             </Shelf>
+
+            </>
+            )}
 
             <Shelf title="Écoutés récemment">
               {recentPlays.albums.map((al) => {
@@ -164,11 +173,26 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
 
 <script>
   import { coverColor } from "../lib/cover-color";
+  import { setAmbient } from "../lib/juice/ambient";
+  import { returningTo } from "../lib/juice/flight";
+  import { motionOn } from "../lib/juice/motion";
+  import { numberText, roll } from "../lib/juice/roll";
+  import { onPage } from "../lib/page";
 
-  function init() {
-    const home = document.querySelector<HTMLElement>("[data-home]");
-    if (!home) return;
+  /** The new period's figures roll from the ones that were there. */
+  function rollFrom(before: HTMLElement, after: HTMLElement, direction: 1 | -1) {
+    const old = before.querySelectorAll<HTMLElement>(".big-number, .stat-value");
+    after.querySelectorAll<HTMLElement>(".big-number, .stat-value").forEach((el, i) => {
+      roll(el, { from: old[i] ? numberText(old[i]) : "", direction, delay: i * 30 });
+    });
+    after.querySelectorAll(".stats-hero, .stat-tiles").forEach((el) => el.classList.add("seen", "still"));
+    after.animate([{ translate: `${direction * 34}px 0`, opacity: 0 }, { translate: "0 0", opacity: 1 }], {
+      duration: 380,
+      easing: "cubic-bezier(.15, .85, .2, 1)",
+    });
+  }
 
+  function init(home: HTMLElement) {
     const h = new Date().getHours();
     const hello = h >= 5 && h < 18 ? "Bonjour" : "Bonsoir";
     const name = home.dataset.firstName;
@@ -177,16 +201,29 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
     // Like Spotify's home, the top of the page takes the colour of the
     // shortcut under the pointer, and settles on the first album's.
     let base: string | null = null;
-    const setTint = (c: string | null) => home.style.setProperty("--home-tint", c ?? "#1f4c7e");
+    const setTint = (c: string | null) => {
+      if (c) home.style.setProperty("--home-tint", c);
+      else home.style.removeProperty("--home-tint");
+      setAmbient(c);
+    };
+    const panels = [...home.querySelectorAll<HTMLElement>("[data-window-panel]")];
 
-    function activate(key: string) {
-      for (const chip of home!.querySelectorAll<HTMLElement>("[data-window]")) {
-        chip.setAttribute("aria-selected", String(chip.dataset.window === key));
+    function activate(key: string, animate = false) {
+      const before = panels.find((p) => !p.hidden);
+      const after = panels.find((p) => p.dataset.windowPanel === key);
+      if (animate && before === after) return;
+      for (const chip of home.querySelectorAll<HTMLElement>("[data-window]")) {
+        const isChosen = chip.dataset.window === key;
+        chip.setAttribute("aria-selected", String(isChosen));
+        // On phones the row slides: bring the chosen one into view.
+        const row = chip.parentElement!;
+        if (isChosen) row.scrollTo({ left: chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2, behavior: animate && motionOn() ? "smooth" : "instant" });
       }
-      for (const panel of home!.querySelectorAll<HTMLElement>("[data-window-panel]")) {
-        panel.hidden = panel.dataset.windowPanel !== key;
+      for (const panel of panels) panel.hidden = panel !== after;
+      if (animate && before && after && motionOn()) {
+        rollFrom(before, after, panels.indexOf(after) > panels.indexOf(before) ? 1 : -1);
       }
-      const first = home!.querySelector<HTMLElement>(`[data-window-panel="${key}"] [data-cover]:not([data-cover=""])`);
+      const first = home.querySelector<HTMLElement>(`[data-window-panel="${key}"] [data-cover]:not([data-cover=""])`);
       coverColor(first?.dataset.cover).then((c) => {
         base = c;
         setTint(c);
@@ -194,7 +231,7 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
     }
 
     for (const chip of home.querySelectorAll<HTMLElement>("[data-window]")) {
-      chip.addEventListener("click", () => activate(chip.dataset.window!));
+      chip.addEventListener("click", () => activate(chip.dataset.window!, true));
     }
     for (const tile of home.querySelectorAll<HTMLElement>(".shortcut")) {
       tile.addEventListener("pointerenter", () => {
@@ -211,8 +248,9 @@ const gapTouches = (key: string) => gap && daysAgo(gap.to) <= (key === "last30d"
       const prefs = JSON.parse(localStorage.getItem("spotlightify:prefs") || "{}");
       if (home.querySelector(`[data-window-panel="${prefs.period}"]`)) start = prefs.period;
     } catch {}
-    activate(start);
+    // Coming back: the period you were looking at.
+    activate(returningTo()?.period ?? start);
   }
 
-  document.addEventListener("astro:page-load", init);
+  onPage("[data-home]", init);
 </script>

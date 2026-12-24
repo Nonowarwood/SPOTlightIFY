@@ -1,32 +1,9 @@
 /* SPOTlightIFY — the layout of Spotify's desktop app, dressed in the
    site's original blue universe: deep navy panels over the animated wave,
    sky-blue accent, amber counterpoint, big Sora numbers.
-   Name, logo and icons are our own. */
+   Name, logo and icons are our own. Colours are in palette.css. */
 
 :root {
-  --bg: #061226;
-  --panel: #0c1d33;
-  --elev: #15304f;
-  --elev-2: #1b3a5e;
-  --hover: rgba(255, 255, 255, 0.06);
-  --hover-strong: rgba(255, 255, 255, 0.1);
-  --line: rgba(255, 255, 255, 0.11);
-  --text: #f2f7ff;
-  --text-2: #a9c3e0;
-  --text-3: #7490b3;
-  --accent: #5ec8fa;
-  --accent-hover: #8fd7ff;
-  --on-accent: #052039;
-  --accent-2: #fbc65e;
-  /* Heat ramp (calendar, hours), from the original site. */
-  --seq-0: rgba(255, 255, 255, 0.05);
-  --seq-1: #16324f;
-  --seq-2: #1c4168;
-  --seq-3: #235284;
-  --seq-4: #2d68a6;
-  --seq-5: #3a85c9;
-  --seq-6: #55a9e8;
-  --seq-7: #7fd0ff;
   --radius: 10px;
   --font: "Figtree Variable", system-ui, -apple-system, sans-serif;
   --font-display: "Sora Variable", "Figtree Variable", system-ui, sans-serif;
@@ -34,12 +11,6 @@
   --player-h: 76px;
   color-scheme: dark;
 }
-
-/* Accent colours offered in Paramètres (stored per browser). */
-html[data-accent="ambre"] { --accent: #fbc65e; --accent-hover: #fdd88d; --on-accent: #2b1c00; --accent-2: #5ec8fa; }
-html[data-accent="rose"] { --accent: #f472b6; --accent-hover: #f9a3cf; --on-accent: #3a0620; }
-html[data-accent="violet"] { --accent: #a78bfa; --accent-hover: #c4b3fc; --on-accent: #1d0c4a; }
-html[data-accent="menthe"] { --accent: #6ee7a0; --accent-hover: #9ff0c0; --on-accent: #04301a; }
 
 *,
 *::before,
@@ -100,9 +71,9 @@ p {
   z-index: -1;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 110% 70% at 25% -15%, #2a6db5 0%, transparent 58%),
-    radial-gradient(ellipse 70% 50% at 100% 110%, #1b4676 0%, transparent 60%),
-    linear-gradient(165deg, #143a5f 0%, #0e2138 55%, #0a1930 100%);
+    radial-gradient(ellipse 110% 70% at 25% -15%, var(--glow-1) 0%, transparent 58%),
+    radial-gradient(ellipse 70% 50% at 100% 110%, var(--glow-2) 0%, transparent 60%),
+    linear-gradient(165deg, var(--deep-1) 0%, var(--deep-2) 55%, var(--deep-3) 100%);
 }
 
 .backdrop video {
@@ -118,8 +89,8 @@ p {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 110% 70% at 25% -15%, rgba(42, 109, 181, 0.3) 0%, transparent 58%),
-    linear-gradient(165deg, rgba(20, 58, 95, 0.3) 0%, rgba(14, 33, 56, 0.45) 55%, rgba(10, 25, 48, 0.6) 100%);
+    radial-gradient(ellipse 110% 70% at 25% -15%, color-mix(in srgb, var(--glow-1) 30%, transparent) 0%, transparent 58%),
+    linear-gradient(165deg, color-mix(in srgb, var(--deep-1) 30%, transparent) 0%, color-mix(in srgb, var(--deep-2) 45%, transparent) 55%, color-mix(in srgb, var(--deep-3) 60%, transparent) 100%);
 }
 
 html[data-bg="off"] .backdrop video {
@@ -178,7 +149,7 @@ html[data-bg="off"] .backdrop video {
 
 .page-body {
   padding: 0 24px;
-  background: linear-gradient(color-mix(in srgb, var(--tint, #1b3a5e) 30%, transparent), transparent 260px);
+  background: linear-gradient(color-mix(in srgb, var(--tint) 30%, transparent), transparent 260px);
 }
 
 .page-foot {
@@ -311,7 +282,7 @@ html[data-bg="off"] .backdrop video {
 .round-btn.small {
   width: 32px;
   height: 32px;
-  background: rgba(6, 18, 38, 0.6);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
 }
 
 html:has(.home) .home-btn {
@@ -391,7 +362,7 @@ html:has(.home) .home-btn {
   position: absolute;
   z-index: 50;
   border-radius: 8px;
-  background: #18355a;
+  background: var(--raised);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -470,7 +441,7 @@ html:has(.home) .home-btn {
   height: var(--avatar-size, 32px);
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(140deg, var(--accent), #2a6db5);
+  background: linear-gradient(140deg, var(--accent), var(--glow-1));
   color: var(--on-accent);
   font-family: var(--font-display);
   font-size: calc(var(--avatar-size, 32px) * 0.45);
@@ -548,7 +519,7 @@ html:has(.home) .home-btn {
 .chip[aria-pressed="true"],
 .chip[aria-selected="true"] {
   background: var(--text);
-  color: #08182d;
+  color: var(--ink);
 }
 
 /* ───── Covers ───── */
@@ -560,7 +531,7 @@ html:has(.home) .home-btn {
   aspect-ratio: 1;
   border-radius: 4px;
   overflow: hidden;
-  background: #183453;
+  background: var(--raised);
 }
 
 .cover img {
@@ -784,7 +755,7 @@ html:has(.home) .home-btn {
   margin: 8px 0 28px;
   padding: 24px 28px;
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(94, 200, 250, 0.14), rgba(27, 58, 94, 0.35) 60%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--site-accent) 14%, transparent), color-mix(in srgb, var(--elev-2) 35%, transparent) 60%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 }
 
@@ -876,7 +847,7 @@ html:has(.home) .home-btn {
   inset: 0 0 auto;
   z-index: -1;
   height: 360px;
-  background-color: var(--home-tint, #1f4c7e);
+  background-color: var(--home-tint, var(--glow-3));
   mask-image: linear-gradient(#000, transparent);
   opacity: 0.7;
   transition: background-color 0.6s ease;
@@ -905,7 +876,7 @@ html:has(.home) .home-btn {
 .shortcut {
   position: relative;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   height: 64px;
@@ -944,10 +915,27 @@ html:has(.home) .home-btn {
   font-size: 12px;
 }
 
+.shortcut-stat span {
+  white-space: nowrap;
+}
+
+/* Over the end of the text, which makes way for it. */
 .shortcut-play {
+  position: absolute;
+  top: 16px;
+  right: 8px;
   width: 32px;
   height: 32px;
   opacity: 0;
+}
+
+/* No mask on the name: it would cut the stretched link's clickable area. */
+.shortcut:has(.shortcut-play):is(:hover, :focus-within) .shortcut-name {
+  margin-right: 38px;
+}
+
+.shortcut:has(.shortcut-play):is(:hover, :focus-within) .shortcut-stat {
+  mask-image: linear-gradient(to left, transparent 32px, #000 56px);
 }
 
 .shortcut:hover .shortcut-play,
@@ -1049,7 +1037,7 @@ html:has(.home) .home-btn {
   display: grid;
   place-items: center;
   border-radius: 99px;
-  background: rgba(6, 18, 38, 0.78);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   font-family: var(--font-display);
@@ -1125,7 +1113,7 @@ html:has(.home) .home-btn {
   height: 64px;
   margin-bottom: -64px;
   padding: 0 24px;
-  background: color-mix(in srgb, var(--tint, #1b3a5e) 60%, #061226);
+  background: color-mix(in srgb, var(--tint) 60%, var(--bg));
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;
@@ -1157,7 +1145,7 @@ html:has(.home) .home-btn {
   gap: 24px;
   min-height: 340px;
   padding: 64px 24px 24px;
-  background: linear-gradient(var(--tint, #1b3a5e), color-mix(in srgb, var(--tint, #1b3a5e) 45%, transparent));
+  background: linear-gradient(var(--tint), color-mix(in srgb, var(--tint) 45%, transparent));
   transition: background 0.6s;
 }
 
@@ -1304,7 +1292,7 @@ html:has(.home) .home-btn {
 .main:has(.sticky-head.is-visible) .tracklist:not(.plain) .tl-head {
   margin-inline: -24px;
   padding-inline: 40px;
-  background: #0f2440;
+  background: var(--sunk);
 }
 
 .tl-idx {
@@ -1666,10 +1654,12 @@ html:has(.home) .home-btn {
 
 .chart-tip {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 100;
   padding: 6px 10px;
   border-radius: 6px;
-  background: #1f4169;
+  background: var(--tip);
   color: var(--text);
   font-size: 12px;
   font-weight: 600;
@@ -1720,7 +1710,7 @@ html:has(.home) .home-btn {
 .chart-table thead th {
   position: sticky;
   top: 0;
-  background: #10243e;
+  background: var(--sunk);
 }
 
 .chart-table th {
@@ -1841,6 +1831,7 @@ html:has(.home) .home-btn {
 
 .swatches {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -1862,6 +1853,61 @@ html:has(.home) .home-btn {
 
 .swatch[aria-pressed="true"] {
   border-color: var(--text);
+}
+
+/* Sky blue is already the matching accent of the blue site. */
+html:not([data-site]) [data-accent-choice="azur"] {
+  display: none;
+}
+
+.site-color-choices {
+  display: grid;
+  flex: none;
+  gap: 14px;
+  width: min(100%, 326px);
+}
+
+.hue-slider {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  border-radius: 99px;
+  appearance: none;
+  background: var(--wheel);
+  cursor: grab;
+  transition: opacity 0.2s;
+}
+
+.hue-slider:active {
+  cursor: grabbing;
+}
+
+.hue-slider.is-off:not(:hover, :focus-visible) {
+  opacity: 0.45;
+}
+
+.hue-slider::-webkit-slider-thumb {
+  width: 26px;
+  height: 26px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--site-accent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  transition: scale 0.2s;
+}
+
+.hue-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--site-accent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.hue-slider:active::-webkit-slider-thumb {
+  scale: 1.2;
 }
 
 .switch {
@@ -1916,7 +1962,7 @@ html:has(.home) .home-btn {
 
 .segmented button[aria-pressed="true"] {
   background: var(--text);
-  color: #08182d;
+  color: var(--ink);
 }
 
 .sync-note {
@@ -2135,7 +2181,7 @@ html:has(.home) .home-btn {
     margin: 0 8px;
     padding: 8px;
     border-radius: 8px;
-    background: #18355a;
+    background: var(--raised);
   }
 
   .player-cover {
@@ -2157,7 +2203,7 @@ html:has(.home) .home-btn {
     display: flex;
     justify-content: space-around;
     padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
-    background: linear-gradient(transparent, #061226 30%);
+    background: linear-gradient(transparent, var(--bg) 30%);
   }
 
   .tabbar a {
@@ -2176,6 +2222,20 @@ html:has(.home) .home-btn {
   .page-pad,
   .page-body {
     padding-inline: 16px;
+  }
+
+  /* One line that slides under the finger, edge to edge. The vertical
+     padding leaves room for the chips to spring. */
+  .home-chips {
+    flex-wrap: nowrap;
+    margin: -6px -16px;
+    padding: 6px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .home-chips .chip {
+    flex: none;
   }
 
   .stats-hero {
@@ -2200,10 +2260,19 @@ html:has(.home) .home-btn {
     padding: 0 8px;
   }
 
+  .main:has(.sticky-head.is-visible) .tracklist:not(.plain) .tl-head {
+    margin-inline: -16px;
+    padding-inline: 24px;
+  }
+
   .shortcut {
     grid-template-columns: 56px minmax(0, 1fr);
     height: 56px;
     gap: 8px;
+  }
+
+  .shortcut .cover {
+    --cover-size: 56px !important;
   }
 
   .shortcut-name {
@@ -2212,6 +2281,14 @@ html:has(.home) .home-btn {
 
   .shortcut-play {
     display: none;
+  }
+
+  .shortcut .shortcut-name {
+    margin-right: 0 !important;
+  }
+
+  .shortcut .shortcut-stat {
+    mask-image: none !important;
   }
 
   .setting {

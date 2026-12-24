@@ -72,5 +72,5 @@ const totalMinutes = tracks.reduce((sum, t) => sum + t.minutes, 0);
 
 <script>
   import { initEntityPage } from "../../lib/entity-page";
-  document.addEventListener("astro:page-load", initEntityPage);
+  initEntityPage();
 </script>

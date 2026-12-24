@@ -1,5 +1,5 @@
 ---
-// Paramètres: personalisation kept in this browser (accent colour, the
+// Paramètres: personalisation kept in this browser (site and accent colours, the
 // animated background, the home page's default period), plus the state of
 // the Spotify sync and of the data.
 import AppShell from "../layouts/AppShell.astro";
@@ -8,8 +8,27 @@ import HealthNotice from "../components/app/HealthNotice.astro";
 import { WINDOWS, lastDay, meta, periods, profile } from "../lib/app-data";
 import { formatDate, formatNumber } from "../lib/format";
 
+/** Degrees around the colour wheel from the site's original blue. */
+const SITE_COLORS = [
+  { key: "0", label: "Bleu" },
+  { key: "45", label: "Violet" },
+  { key: "90", label: "Rose" },
+  { key: "128", label: "Rouge" },
+  { key: "162", label: "Orange" },
+  { key: "275", label: "Vert" },
+  { key: "322", label: "Turquoise" },
+  { key: "graphite", label: "Graphite" },
+];
+const swatchOf = (key: string) => {
+  const turned = (color: string) =>
+    key === "graphite" ? `oklch(from ${color} l 0 h)` : `oklch(from ${color} l c calc(h + ${key}))`;
+  return `linear-gradient(140deg, ${turned("#5ec8fa")} 18%, ${turned("#2a6db5")} 50%, ${turned("#1b4676")} 88%)`;
+};
+const WHEEL = Array.from({ length: 13 }, (_, i) => `oklch(from #5ec8fa 0.72 0.14 calc(h + ${i * 30}))`).join(", ");
+
 const ACCENTS = [
-  { key: "ciel", label: "Bleu ciel", color: "#5ec8fa" },
+  { key: "ciel", label: "Assortie au site", color: "var(--site-accent)" },
+  { key: "azur", label: "Bleu ciel", color: "#5ec8fa" },
   { key: "ambre", label: "Ambre", color: "#fbc65e" },
   { key: "rose", label: "Rose", color: "#f472b6" },
   { key: "violet", label: "Violet", color: "#a78bfa" },
@@ -41,6 +60,20 @@ const generatedText = new Date(meta.generatedAt).toLocaleString("fr-FR", { dateS
     </div>
 
     <h2>Apparence</h2>
+    <div class="setting site-color">
+      <div class="setting-text">
+        <p>Couleur du site</p>
+        <p>Tout change de teinte, même la vague. Fais glisser pour choisir la tienne.</p>
+      </div>
+      <div class="site-color-choices">
+        <div class="swatches" role="group" aria-label="Couleur du site">
+          {SITE_COLORS.map((c) => (
+            <button class="swatch" type="button" data-site-choice={c.key} aria-pressed="false" aria-label={c.label} title={c.label} style={`--sw:${swatchOf(c.key)}`}></button>
+          ))}
+        </div>
+        <input class="hue-slider" type="range" min="0" max="360" step="1" value="0" aria-label="Teinte sur mesure" data-site-hue style={`--wheel:linear-gradient(to right, ${WHEEL})`} />
+      </div>
+    </div>
     <div class="setting">
       <div class="setting-text">
         <p>Couleur d’accent</p>
@@ -55,9 +88,17 @@ const generatedText = new Date(meta.generatedAt).toLocaleString("fr-FR", { dateS
     <div class="setting">
       <div class="setting-text">
         <p>Fond animé</p>
-        <p>La vague bleue derrière l’interface. Désactive-la pour un fond uni.</p>
+        <p>La vague derrière l’interface. Désactive-la pour un fond uni.</p>
       </div>
       <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Fond animé" data-bg-switch></button>
+    </div>
+
+    <div class="setting">
+      <div class="setting-text">
+        <p>Animations</p>
+        <p data-motion-note>Chiffres qui roulent, pochettes qui s’inclinent, pages qui s’enchaînent.</p>
+      </div>
+      <button class="switch" type="button" role="switch" aria-checked="true" aria-label="Animations" data-motion-switch></button>
     </div>
 
     <h2>Accueil</h2>
@@ -100,8 +141,11 @@ const generatedText = new Date(meta.generatedAt).toLocaleString("fr-FR", { dateS
 
 <script>
   import { formatAgo } from "../lib/format";
+  import { accentColors, burst, ring } from "../lib/juice/burst";
+  import { recolor } from "../lib/juice/recolor";
+  import { onPage } from "../lib/page";
 
-  type Prefs = { accent?: string; bg?: boolean; period?: string };
+  type Prefs = { site?: number | "graphite"; accent?: string; bg?: boolean; motion?: boolean; period?: string };
   const KEY = "spotlightify:prefs";
 
   function read(): Prefs {
@@ -112,19 +156,29 @@ const generatedText = new Date(meta.generatedAt).toLocaleString("fr-FR", { dateS
     }
   }
 
-  function init() {
-    const root = document.querySelector<HTMLElement>("[data-settings]");
-    if (!root) return;
+  function init(root: HTMLElement) {
     let prefs = read();
     const saved = root.querySelector<HTMLElement>("[data-saved]")!;
     let savedTimer = 0;
 
+    const hue = root.querySelector<HTMLInputElement>("[data-site-hue]")!;
+
     function render() {
-      for (const b of root!.querySelectorAll<HTMLElement>("[data-accent-choice]")) {
-        b.setAttribute("aria-pressed", String(b.dataset.accentChoice === (prefs.accent ?? "ciel")));
+      for (const b of root.querySelectorAll<HTMLElement>("[data-site-choice]")) {
+        b.setAttribute("aria-pressed", String(b.dataset.siteChoice === String(prefs.site ?? 0)));
       }
-      root!.querySelector("[data-bg-switch]")!.setAttribute("aria-checked", String(prefs.bg !== false));
-      for (const b of root!.querySelectorAll<HTMLElement>("[data-period-choice]")) {
+      const turn = typeof prefs.site === "number" ? prefs.site : 0;
+      // Both ends of the slider are the original blue: stay on the one held.
+      if (Number(hue.value) % 360 !== turn) hue.value = String(turn);
+      hue.classList.toggle("is-off", prefs.site === "graphite");
+      // On the blue site, sky blue is the matching accent.
+      const accent = prefs.accent === "azur" && !prefs.site ? "ciel" : (prefs.accent ?? "ciel");
+      for (const b of root.querySelectorAll<HTMLElement>("[data-accent-choice]")) {
+        b.setAttribute("aria-pressed", String(b.dataset.accentChoice === accent));
+      }
+      root.querySelector("[data-bg-switch]")!.setAttribute("aria-checked", String(prefs.bg !== false));
+      root.querySelector("[data-motion-switch]")!.setAttribute("aria-checked", String(prefs.motion !== false));
+      for (const b of root.querySelectorAll<HTMLElement>("[data-period-choice]")) {
         b.setAttribute("aria-pressed", String(b.dataset.periodChoice === (prefs.period ?? "last30d")));
       }
     }
@@ -139,21 +193,47 @@ const generatedText = new Date(meta.generatedAt).toLocaleString("fr-FR", { dateS
       savedTimer = window.setTimeout(() => (saved.textContent = ""), 2500);
     }
 
+    hue.addEventListener("input", () => save({ ...prefs, site: Number(hue.value) % 360 }));
+
     root.addEventListener("click", (event) => {
       const el = event.target as Element;
+      const site = el.closest<HTMLElement>("[data-site-choice]");
+      if (site) {
+        if (site.getAttribute("aria-pressed") === "true") return;
+        const key = site.dataset.siteChoice!;
+        const box = site.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        recolor(x, y, () => save({ ...prefs, site: key === "graphite" ? key : Number(key) }));
+        burst(x, y, accentColors(), 16);
+        return;
+      }
       const accent = el.closest<HTMLElement>("[data-accent-choice]");
-      if (accent) return save({ ...prefs, accent: accent.dataset.accentChoice });
+      if (accent) {
+        const isNew = accent.getAttribute("aria-pressed") !== "true";
+        save({ ...prefs, accent: accent.dataset.accentChoice });
+        if (!isNew) return;
+        const box = accent.getBoundingClientRect();
+        const color = getComputedStyle(accent).backgroundColor;
+        ring(box.left + box.width / 2, box.top + box.height / 2, color);
+        burst(box.left + box.width / 2, box.top + box.height / 2, [color, "#fff"], 16);
+        return;
+      }
       if (el.closest("[data-bg-switch]")) return save({ ...prefs, bg: prefs.bg === false });
+      if (el.closest("[data-motion-switch]")) return save({ ...prefs, motion: prefs.motion === false });
       const period = el.closest<HTMLElement>("[data-period-choice]");
       if (period) return save({ ...prefs, period: period.dataset.periodChoice });
       if (el.closest("[data-reset]")) return save({}, "Réglages par défaut rétablis.");
     });
 
     render();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      root.querySelector("[data-motion-note]")!.textContent = "Ton système demande moins d’animations : elles restent coupées.";
+    }
 
     const lastPlay = root.querySelector<HTMLElement>("[data-last-play]");
     if (lastPlay?.dataset.lastPlay) lastPlay.textContent = formatAgo(Date.parse(lastPlay.dataset.lastPlay));
   }
 
-  document.addEventListener("astro:page-load", init);
+  onPage("[data-settings]", init);
 </script>

@@ -1,0 +1,157 @@
+/* SPOTlightIFY — every colour of the site, and how to change them all.
+
+   The site is drawn in blue: the --blue-* values below are the only place
+   where its colours are written. "Couleur du site" (Paramètres) turns the
+   whole palette around the colour wheel by --site-turn degrees, keeping the
+   lightness and strength of each colour (OKLCH), so contrasts stay the same
+   whatever the hue. "Graphite" takes the colour out instead.
+
+   The background video gets the same treatment in .backdrop-hue. A browser
+   that can't convert colours in CSS keeps the site blue. */
+
+:root {
+  --blue-bg: #061226;
+  --blue-panel: #0c1d33;
+  --blue-elev: #15304f;
+  --blue-elev-2: #1b3a5e;
+  --blue-raised: #18355a;
+  --blue-sunk: #10243e;
+  --blue-tip: #1f4169;
+  --blue-text: #f2f7ff;
+  --blue-text-2: #a9c3e0;
+  --blue-text-3: #7490b3;
+  --blue-ink: #08182d;
+  --blue-site-accent: #5ec8fa;
+  --blue-site-accent-hover: #8fd7ff;
+  --blue-site-on-accent: #052039;
+  --blue-glow-1: #2a6db5;
+  --blue-glow-2: #1b4676;
+  --blue-glow-3: #1f4c7e;
+  --blue-deep-1: #143a5f;
+  --blue-deep-2: #0e2138;
+  --blue-deep-3: #0a1930;
+  --blue-seq-1: #16324f;
+  --blue-seq-2: #1c4168;
+  --blue-seq-3: #235284;
+  --blue-seq-4: #2d68a6;
+  --blue-seq-5: #3a85c9;
+  --blue-seq-6: #55a9e8;
+  --blue-seq-7: #7fd0ff;
+
+  --bg: var(--blue-bg);
+  --panel: var(--blue-panel);
+  --elev: var(--blue-elev);
+  --elev-2: var(--blue-elev-2);
+  --raised: var(--blue-raised);
+  --sunk: var(--blue-sunk);
+  --tip: var(--blue-tip);
+  --text: var(--blue-text);
+  --text-2: var(--blue-text-2);
+  --text-3: var(--blue-text-3);
+  --ink: var(--blue-ink);
+  --site-accent: var(--blue-site-accent);
+  --site-accent-hover: var(--blue-site-accent-hover);
+  --site-on-accent: var(--blue-site-on-accent);
+  --glow-1: var(--blue-glow-1);
+  --glow-2: var(--blue-glow-2);
+  --glow-3: var(--blue-glow-3);
+  --deep-1: var(--blue-deep-1);
+  --deep-2: var(--blue-deep-2);
+  --deep-3: var(--blue-deep-3);
+  --seq-1: var(--blue-seq-1);
+  --seq-2: var(--blue-seq-2);
+  --seq-3: var(--blue-seq-3);
+  --seq-4: var(--blue-seq-4);
+  --seq-5: var(--blue-seq-5);
+  --seq-6: var(--blue-seq-6);
+  --seq-7: var(--blue-seq-7);
+
+  /* Neutral veils: they take the colour of what is under them. */
+  --hover: rgba(255, 255, 255, 0.06);
+  --hover-strong: rgba(255, 255, 255, 0.1);
+  --line: rgba(255, 255, 255, 0.11);
+  --seq-0: rgba(255, 255, 255, 0.05);
+
+  --accent: var(--site-accent);
+  --accent-hover: var(--site-accent-hover);
+  --on-accent: var(--site-on-accent);
+  /* Records and gold: the counterpoint of the accent. */
+  --accent-2: #fbc65e;
+  --tint: var(--elev-2);
+
+  /* Set on <html> by the script in AppShell. */
+  --site-turn: 0;
+  --site-chroma: 1;
+}
+
+html[data-site="graphite"] {
+  --site-chroma: 0;
+}
+
+@supports (color: oklch(from #061226 l calc(c * 1) calc(h + 1))) {
+  html[data-site] {
+    --bg: oklch(from var(--blue-bg) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --panel: oklch(from var(--blue-panel) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --elev: oklch(from var(--blue-elev) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --elev-2: oklch(from var(--blue-elev-2) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --raised: oklch(from var(--blue-raised) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --sunk: oklch(from var(--blue-sunk) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --tip: oklch(from var(--blue-tip) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --text: oklch(from var(--blue-text) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --text-2: oklch(from var(--blue-text-2) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --text-3: oklch(from var(--blue-text-3) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --ink: oklch(from var(--blue-ink) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --site-accent: oklch(from var(--blue-site-accent) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --site-accent-hover: oklch(from var(--blue-site-accent-hover) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --site-on-accent: oklch(from var(--blue-site-on-accent) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --glow-1: oklch(from var(--blue-glow-1) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --glow-2: oklch(from var(--blue-glow-2) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --glow-3: oklch(from var(--blue-glow-3) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --deep-1: oklch(from var(--blue-deep-1) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --deep-2: oklch(from var(--blue-deep-2) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --deep-3: oklch(from var(--blue-deep-3) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-1: oklch(from var(--blue-seq-1) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-2: oklch(from var(--blue-seq-2) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-3: oklch(from var(--blue-seq-3) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-4: oklch(from var(--blue-seq-4) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-5: oklch(from var(--blue-seq-5) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-6: oklch(from var(--blue-seq-6) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+    --seq-7: oklch(from var(--blue-seq-7) l calc(c * var(--site-chroma)) calc(h + var(--site-turn)));
+  }
+
+  /* Gold would be lost next to an orange or yellow accent. */
+  html[data-site][data-site-warm] {
+    --accent-2: #5ec8fa;
+  }
+
+  html[data-site="graphite"] {
+    --site-accent: #f4f4f4;
+    --site-accent-hover: #ffffff;
+    --site-on-accent: #161616;
+  }
+}
+
+/* Accent colours that don't follow the site's (Paramètres). */
+html[data-accent="azur"] { --accent: #5ec8fa; --accent-hover: #8fd7ff; --on-accent: #052039; --accent-2: #fbc65e; }
+html[data-accent="ambre"] { --accent: #fbc65e; --accent-hover: #fdd88d; --on-accent: #2b1c00; --accent-2: #5ec8fa; }
+html[data-accent="rose"] { --accent: #f472b6; --accent-hover: #f9a3cf; --on-accent: #3a0620; --accent-2: #fbc65e; }
+html[data-accent="violet"] { --accent: #a78bfa; --accent-hover: #c4b3fc; --on-accent: #1d0c4a; --accent-2: #fbc65e; }
+html[data-accent="menthe"] { --accent: #6ee7a0; --accent-hover: #9ff0c0; --on-accent: #04301a; --accent-2: #fbc65e; }
+
+/* ───── The wave takes the site's hue ───── */
+
+.backdrop-hue {
+  display: none;
+}
+
+html[data-site] .backdrop-hue {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: var(--glow-1);
+  mix-blend-mode: hue;
+}
+
+html[data-site="graphite"] .backdrop-hue {
+  mix-blend-mode: saturation;
+}

@@ -162,6 +162,21 @@ const initial = profile.displayName?.trim().charAt(0).toUpperCase() ?? null;
       render();
       input.blur();
     }
+    if (e.key === "Enter") panel.querySelector<HTMLElement>(".search-hit[href]")?.click();
+  });
+  // Arrows go through the results, and "/" starts a search from anywhere.
+  document.querySelector(".search")!.addEventListener("keydown", (e) => {
+    const { key } = e as KeyboardEvent;
+    if ((key !== "ArrowDown" && key !== "ArrowUp") || panel.hidden) return;
+    e.preventDefault();
+    const stops = [input, ...panel.querySelectorAll<HTMLElement>(".search-hit[href]")];
+    const next = stops.indexOf(document.activeElement as HTMLElement) + (key === "ArrowDown" ? 1 : -1);
+    stops[Math.max(0, Math.min(stops.length - 1, next))]?.focus();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "/" || e.metaKey || e.ctrlKey || (e.target as Element).closest("input, textarea")) return;
+    e.preventDefault();
+    input.focus();
   });
   clear.addEventListener("click", () => {
     input.value = "";

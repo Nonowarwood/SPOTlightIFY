@@ -44,7 +44,9 @@ const artistLink = last?.sublabel ? artistHref(null, last.sublabel.split(",")[0]
 
 <script>
   import type { NowPlayingData } from "../../lib/data-types";
+  import { coverColor } from "../../lib/cover-color";
   import { formatAgo, formatTrackTime } from "../../lib/format";
+  import { curve, motionOn } from "../../lib/juice/motion";
 
   const POLL_MS = 15_000;
   // Nothing playing, or Spotify unreachable: no need to ask as often.
@@ -88,7 +90,28 @@ const artistLink = last?.sublabel ? artistHref(null, last.sublabel.split(",")[0]
   let timer: number | undefined;
   let askedAt = 0;
 
+  /** The record is turned over and the new title comes up. */
+  function showChange() {
+    // The bar rewinds at once instead of crawling back at the song's pace.
+    fill.style.transition = motionOn() ? "width 420ms ease-out" : "none";
+    window.setTimeout(() => (fill.style.transition = ""), 450);
+    if (!motionOn()) return;
+    cover.animate([{ transform: "perspective(320px) rotateY(-100deg)" }, { transform: "perspective(320px) rotateY(0)" }], {
+      duration: 800,
+      easing: curve("--spring-pop"),
+    });
+    [title, artist].forEach((el, i) =>
+      el.animate([{ translate: "0 14px", opacity: 0 }, { translate: "0 0", opacity: 1 }], {
+        duration: 520,
+        delay: 90 + i * 70,
+        easing: curve("--spring"),
+        fill: "backwards",
+      }),
+    );
+  }
+
   function setCover(url: string | null | undefined) {
+    if (url) coverColor(url).then((color) => color && bar.style.setProperty("--live", color));
     cover.innerHTML = url ? `<img src="${url}" alt="" crossorigin="anonymous">` : fallback.cover;
   }
 
@@ -165,6 +188,7 @@ const artistLink = last?.sublabel ? artistHref(null, last.sublabel.split(",")[0]
           setCover(data.albumArt);
           title.textContent = data.track;
           artist.textContent = data.artist ?? "";
+          showChange();
           void setLiveLinks(data);
         }
         status.textContent = data.isPlaying ? "En cours de lecture" : "En pause";

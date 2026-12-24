@@ -5,7 +5,10 @@
 // keeps running while you browse.
 import "@fontsource-variable/figtree";
 import "@fontsource-variable/sora";
+import "../styles/palette.css";
 import "../styles/app.css";
+import "../styles/juice.css";
+import "../styles/zoom.css";
 import { ClientRouter } from "astro:transitions";
 import TopBar from "../components/app/TopBar.astro";
 import Library from "../components/app/Library.astro";
@@ -40,17 +43,41 @@ const path = Astro.url.pathname;
           var prefs = {};
           try { prefs = JSON.parse(localStorage.getItem("spotlightify:prefs") || "{}"); } catch (e) {}
           var html = document.documentElement;
+          // "ciel", the original sky blue, now means: same as the site.
           if (prefs.accent && prefs.accent !== "ciel") html.dataset.accent = prefs.accent;
           else delete html.dataset.accent;
+          // Colour of the site: degrees around the wheel from its original
+          // blue, or "graphite" (see palette.css).
+          var turn = typeof prefs.site === "number" ? prefs.site % 360 : 0;
+          if (turn) {
+            html.dataset.site = "hue";
+            html.style.setProperty("--site-turn", turn);
+          } else {
+            html.style.removeProperty("--site-turn");
+            if (prefs.site === "graphite") html.dataset.site = "graphite";
+            else delete html.dataset.site;
+          }
+          var accentHue = (230 + turn) % 360;
+          html.toggleAttribute("data-site-warm", accentHue > 10 && accentHue < 125);
+          var bar = document.querySelector('meta[name="theme-color"]');
+          if (bar && document.body) bar.content = getComputedStyle(document.body).backgroundColor;
           if (prefs.bg === false) html.dataset.bg = "off";
           else delete html.dataset.bg;
+          // Read by juice.css and src/lib/juice.
+          var calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          html.dataset.motion = prefs.motion === false || calm ? "off" : "on";
           var video = document.querySelector(".backdrop video");
           if (!video) return;
-          var still = prefs.bg === false || matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var still = prefs.bg === false || calm;
           if (still) video.pause();
           else if (video.paused) video.play().catch(function () {});
         }
         apply();
+        // The motion script reveals the page as it scrolls into view. Should
+        // it never load, show everything.
+        setTimeout(function () {
+          if (!window.__juiceReady) document.documentElement.dataset.motion = "off";
+        }, 4000);
         if (!window.__prefsHooked) {
           window.__prefsHooked = true;
           window.__applyPrefs = apply;
@@ -66,6 +93,7 @@ const path = Astro.url.pathname;
       <video autoplay muted loop playsinline preload="auto" poster="/bg-poster.jpg">
         <source src="/bg.mp4" type="video/mp4" />
       </video>
+      <i class="backdrop-hue"></i>
     </div>
     <div class="app">
       <TopBar />
@@ -85,5 +113,8 @@ const path = Astro.url.pathname;
         <a href="/profil/" aria-current={path.startsWith("/profil") || path.startsWith("/parametres") ? "page" : undefined}><Icon name="person" /> Profil</a>
       </nav>
     </div>
+    <script>
+      import "../lib/juice";
+    </script>
   </body>
 </html>

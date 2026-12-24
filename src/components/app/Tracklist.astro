@@ -72,6 +72,7 @@ const hiddenCount = collapseAfter != null ? Math.max(0, rows.length - collapseAf
     <div
       class:list={["tl-row", { dim: row.dim, "tl-more": collapseAfter != null && i >= collapseAfter }]}
       role="row"
+      data-move={row.move}
       hidden={collapseAfter != null && i >= collapseAfter ? true : undefined}
     >
       <span role="cell" class="tl-idx">
