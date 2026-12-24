@@ -2,16 +2,10 @@ import type { Play } from "./lib/types.ts";
 import { effectiveMsPlayed, isCountedPlay } from "./lib/types.ts";
 import { trackKey } from "./lib/tally.ts";
 import { toMinutes } from "./lib/items.ts";
-import type { PeriodKey, PeriodsData, PeriodStats } from "../../src/lib/data-types.ts";
+import { WINDOW_DAYS } from "./tops.ts";
+import type { PeriodsData, PeriodStats, WindowKey } from "../../src/lib/data-types.ts";
 
 const DAY_MS = 86_400_000;
-
-const PERIOD_DAYS: Record<PeriodKey, number | null> = {
-  last7d: 7,
-  last30d: 30,
-  last365d: 365,
-  allTime: null,
-};
 
 export const sumMs = (plays: Play[]): number => plays.reduce((sum, p) => sum + effectiveMsPlayed(p), 0);
 
@@ -47,8 +41,8 @@ export function buildPeriods(plays: Play[], albumKey: (p: Play) => string, now =
   const first = firstPlays(plays);
   const firstPlayMs = plays[0]?.t ?? now;
 
-  const periods = {} as Record<PeriodKey, PeriodStats>;
-  for (const [key, days] of Object.entries(PERIOD_DAYS) as [PeriodKey, number | null][]) {
+  const periods = {} as Record<WindowKey, PeriodStats>;
+  for (const [key, days] of Object.entries(WINDOW_DAYS) as [WindowKey, number | null][]) {
     const since = days === null ? firstPlayMs : now - days * DAY_MS;
     const s = summarize(plays.filter((p) => p.t >= since), albumKey);
 

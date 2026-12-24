@@ -7,6 +7,7 @@ const TOP_ARTISTS = 100;
 const TOP_ALBUMS = 15;
 
 export const WINDOW_DAYS: Record<WindowKey, number | null> = {
+  last7d: 7,
   last30d: 30,
   last365d: 365,
   allTime: null,
